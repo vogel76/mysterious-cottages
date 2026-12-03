@@ -393,12 +393,22 @@ through `src/lib/haptics.ts`.
   fresh copy is used as is, a stale one is shown at once and refreshed in
   the background, and with no network the stale copy is final. A cold start
   in airplane mode therefore shows the last known map, stories, rewards and
-  code lookup. Only the very first launch needs a connection.
+  code lookup. Only the very first launch needs a connection. The ages are
+  read at the cold start and on every return to the app (a phone keeps an
+  app alive for days), and a copy stamped in the future, by a clock that
+  was ahead, is not fresh. Expo's fetch does not read `cache: 'no-cache'`,
+  so the app's client adds a query parameter that differs with every
+  request and the system's HTTP cache stays out of a refresh.
 - **Codes** (`src/features/code/useCodeEntry.ts`): the four digits are
   hashed with expo-crypto and matched against the cached lookup on the
   device (`lookupCode` from core); manual entry and the scanner feed the same
   hook. The scanner extracts the code from the QR payload with
-  `codeFromScan` (bare digits, or a `kod`/`code` parameter in a link).
+  `codeFromScan` (bare digits, or a `kod`/`code` parameter in a link). A
+  code the cached lookup does not know is checked with the site before it
+  is turned away (the content provider's `reload`): the lookup first, one
+  small file, and the cottages only when the lookup names one the app has
+  not got, so a cottage published since the last refresh opens on the
+  spot. Offline, the cached lookup has the last word.
 - **Progress** (`ProgressProvider`, `src/lib/progress-store.ts`): the local
   Kronika is the source of truth (`StoredState`, the same shape as the site
   and the backend). A discovery runs the core rules, is saved, and lands in

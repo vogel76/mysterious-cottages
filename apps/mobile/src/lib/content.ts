@@ -9,6 +9,7 @@ import {
   type CacheEntry,
   type CodeLookup,
   type Cottage,
+  type FetchLike,
   type Language,
   type RewardsConfig,
 } from '@chatynkowo/core'
@@ -23,7 +24,21 @@ import { readJson, readJsonMany, writeJson } from './storage'
 
 const sha256Hex = (text: string) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text)
 
-export const content = createContentClient({ baseUrl: CONTENT_BASE_URL, sha256Hex })
+/* The content client asks for every file with `cache: 'no-cache'`: the
+   cache below decides what is fresh, so a request that does go out is for
+   the site's own answer. Expo's fetch, the app's global one, does not read
+   that option, and the system's HTTP cache would answer instead for as
+   long as the site lets a copy live (ten minutes): a refresh right after a
+   publication would bring the old file back. A query parameter that
+   differs every time makes the request new to every cache on the way, and
+   the site ignores it; React Native's own fetch honours the option the
+   same way. */
+const uncachedFetch: FetchLike = (url, init) => {
+  const uncached = init?.cache === 'no-cache' || init?.cache === 'no-store'
+  return fetch(uncached ? `${url}${url.includes('?') ? '&' : '?'}_=${Date.now()}` : url, init)
+}
+
+export const content = createContentClient({ baseUrl: CONTENT_BASE_URL, sha256Hex, fetch: uncachedFetch })
 
 export const { url: contentUrl, storyAudio } = content
 
@@ -31,12 +46,17 @@ export type CachedResult<T> = {
   value: T
   /* Older than its max age; a background refresh is under way. */
   stale: boolean
+  /* When the value left the site (ISO): where its age starts. */
+  storedAt: string
+  /* The site answered in this call; false for a copy out of the cache. */
+  fetched: boolean
 }
 
 export type CachedOptions<T> = {
-  /* Called with the fresh value once a background refresh of a stale entry
-     lands, so the screen can update in place. */
-  revalidate?: (value: T) => void
+  /* Called with the fresh value, and the moment it was stored, once a
+     background refresh of a stale entry lands, so the screen can update in
+     place. */
+  revalidate?: (value: T, storedAt: string) => void
   /* Skip the network entirely (airplane mode): a stale entry is final. */
   offline?: boolean
   /* Pull to refresh: ask the network even when the entry is fresh, and keep
@@ -58,8 +78,10 @@ async function readEntry<T>(name: string): Promise<CacheEntry<T> | null> {
   return normalizeCacheEntry<T>(await readJson<unknown>(cacheKey(name)))
 }
 
-async function writeEntry<T>(name: string, value: T) {
-  await writeJson(cacheKey(name), cacheEntry(value))
+async function writeEntry<T>(name: string, value: T): Promise<CacheEntry<T>> {
+  const entry = cacheEntry(value)
+  await writeJson(cacheKey(name), entry)
+  return entry
 }
 
 export type CachedEntries = {
@@ -94,33 +116,37 @@ export async function cached<T>(
   { revalidate, offline, force }: CachedOptions<T> = {},
 ): Promise<CachedResult<T>> {
   const entry = await readEntry<T>(name)
+  const fromCache = (kept: CacheEntry<T>): CachedResult<T> => ({
+    value: kept.value,
+    stale: !isFresh(kept, maxAgeMs),
+    storedAt: kept.storedAt,
+    fetched: false,
+  })
+  const fromSite = async (): Promise<CachedResult<T>> => {
+    const stored = await writeEntry(name, await loader())
+    return { value: stored.value, stale: false, storedAt: stored.storedAt, fetched: true }
+  }
   if (force && !offline) {
     try {
-      const value = await loader()
-      await writeEntry(name, value)
-      return { value, stale: false }
+      return await fromSite()
     } catch (error) {
       if (!entry) throw error
-      return { value: entry.value, stale: !isFresh(entry, maxAgeMs) }
+      return fromCache(entry)
     }
   }
-  if (entry && (isFresh(entry, maxAgeMs) || offline)) {
-    return { value: entry.value, stale: !isFresh(entry, maxAgeMs) }
-  }
+  if (entry && (isFresh(entry, maxAgeMs) || offline)) return fromCache(entry)
   if (entry) {
     void loader()
       .then(async (value) => {
-        await writeEntry(name, value)
-        revalidate?.(value)
+        const stored = await writeEntry(name, value)
+        revalidate?.(value, stored.storedAt)
       })
       .catch(() => {
         // Still offline, or the site is down: the stale copy stays in use.
       })
-    return { value: entry.value, stale: true }
+    return fromCache(entry)
   }
-  const value = await loader()
-  await writeEntry(name, value)
-  return { value, stale: false }
+  return fromSite()
 }
 
 export function loadCottagesCached(language: Language, options?: CachedOptions<Cottage[]>) {

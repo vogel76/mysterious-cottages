@@ -29,10 +29,13 @@ export const CACHE_MAX_AGE_MS = {
   codeLookup: 24 * 60 * 60 * 1000,
 } as const
 
-export function isFresh(entry: CacheEntry<unknown> | null | undefined, maxAgeMs: number, now: Date = new Date()): boolean {
+/* An entry stamped in the future is not fresh: the device's clock was ahead
+   when it was stored and has been put right since, and its age would stay
+   under any limit until the real time caught up with the stamp. */
+export function isFresh(entry: Pick<CacheEntry<unknown>, 'storedAt'> | null | undefined, maxAgeMs: number, now: Date = new Date()): boolean {
   if (!entry) return false
-  const storedAt = Date.parse(entry.storedAt)
-  return Number.isFinite(storedAt) && now.getTime() - storedAt < maxAgeMs
+  const age = now.getTime() - Date.parse(entry.storedAt)
+  return age >= 0 && age < maxAgeMs
 }
 
 /* Whatever came out of storage -> a cache entry, or null when it is not one. */

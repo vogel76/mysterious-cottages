@@ -13,9 +13,11 @@ import { useContent, useOnline, useProgress } from '../../providers'
    applied once, and the story replaces the current screen. The sheet
    auto-submits at the fourth digit; the scanner submits what it read. A
    code typed before the lookup is on the device is held and checked the
-   moment the lookup lands. Message keys are the site's (`code.*`, `quest.*`)
-   plus the app's accepted and mismatch lines, so every surface speaks the
-   same words. */
+   moment the lookup lands. A code the device does not know is checked
+   with the site before it is turned away, since a cottage may have been
+   published after the cached copy was made. Message keys are the site's
+   (`code.*`, `quest.*`) plus the app's accepted and mismatch lines, so
+   every surface speaks the same words. */
 
 export type CodePhase = 'idle' | 'checking' | 'waiting' | 'error' | 'success'
 
@@ -53,7 +55,7 @@ type ErrorKind = keyof typeof ERROR_KEYS
 export function useCodeEntry({ expectedSlug, codeParam, onOutcome, successDelayMs = SUCCESS_DELAY_MS }: CodeEntryOptions = {}) {
   const { t } = useTranslation()
   const router = useRouter()
-  const { cottageBySlug, lookup, lookupStatus } = useContent()
+  const { cottageBySlug, lookup, lookupStatus, reload } = useContent()
   const { discover } = useProgress()
   const online = useOnline()
 
@@ -65,9 +67,9 @@ export function useCodeEntry({ expectedSlug, codeParam, onOutcome, successDelayM
      latest props and provider values. Written before the effects below. */
   const phaseRef = useRef<CodePhase>('idle')
   const valueRef = useRef('')
-  const latest = useRef({ cottageBySlug, lookup, lookupStatus, discover, online, expectedSlug, onOutcome, successDelayMs, t })
+  const latest = useRef({ cottageBySlug, lookup, lookupStatus, reload, discover, online, expectedSlug, onOutcome, successDelayMs, t })
   useEffect(() => {
-    latest.current = { cottageBySlug, lookup, lookupStatus, discover, online, expectedSlug, onOutcome, successDelayMs, t }
+    latest.current = { cottageBySlug, lookup, lookupStatus, reload, discover, online, expectedSlug, onOutcome, successDelayMs, t }
   })
 
   /* A check that outlives the sheet (swiped away mid-await) must not open
@@ -138,9 +140,34 @@ export function useCodeEntry({ expectedSlug, codeParam, onOutcome, successDelayM
       try {
         /* The lookup the provider holds needs no storage read; the cached copy
            is the fallback for a provider that has none yet. */
-        const slug = current.lookup ? await resolveCode(current.lookup, code) : await resolveCodeOffline(code, current.online === false)
+        let slug = current.lookup ? await resolveCode(current.lookup, code) : await resolveCodeOffline(code, current.online === false)
         if (!mounted.current) return
-        const cottage = slug ? current.cottageBySlug(slug) : undefined
+        /* What the device holds can be older than the plaque. Before a code
+           is turned away the site is asked: for the lookup (one small file)
+           when it does not know the code, and for the cottages only when
+           the lookup names one the app has not got. `reload` resolves once
+           the app has rendered with the answer, so `latest` holds it; when
+           the site is out of reach, the cached lookup has the last word. */
+        if (!slug) {
+          const answered = await current.reload('lookup')
+          if (!mounted.current) return
+          const fresh = latest.current.lookup
+          if (answered && fresh) {
+            slug = await resolveCode(fresh, code)
+            if (!mounted.current) return
+          }
+        }
+        let cottage = slug ? latest.current.cottageBySlug(slug) : undefined
+        if (slug && !cottage) {
+          const answered = await current.reload('cottages')
+          if (!mounted.current) return
+          cottage = latest.current.cottageBySlug(slug)
+          /* The code is a real one; its cottage could not be fetched. */
+          if (!cottage && !answered) {
+            fail('failed')
+            return
+          }
+        }
         if (!cottage) {
           fail('unknown')
           return

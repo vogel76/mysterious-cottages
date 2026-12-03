@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CACHE_MAX_AGE_MS, fallbackRewards, isFresh, type CodeLookup, type Cottage, type RewardsConfig } from '@chatynkowo/core'
+import { ATTEMPT_TIMEOUT_MS, CACHE_MAX_AGE_MS, fallbackRewards, isFresh, withTimeout, type CodeLookup, type Cottage, type RewardsConfig } from '@chatynkowo/core'
 import { toLanguage, type Language } from '../i18n'
 import type { BootResult } from '../lib/bootstrap'
 import { content, contentUrl, loadCodeLookupCached, loadCottagesCached, loadRewardsCached, type CachedEntries } from '../lib/content'
@@ -13,7 +13,9 @@ import { useForeground, useOnline, useReconnect } from './NetworkProvider'
    holds what bootstrap() read from the cache, so a later launch never
    flashes an empty Atlas. Screens read from here and never fetch on their
    own; connectivity is read through useOnline() so a network flap does not
-   re-render every consumer. */
+   re-render every consumer. The age of what is held is read at the cold
+   start and again on every return to the app, which a phone keeps alive
+   for days. */
 
 export type ContentStatus = 'loading' | 'ready' | 'error'
 
@@ -35,6 +37,14 @@ export type ContentValue = {
   /* `force` skips the freshness check (pull to refresh). */
   refresh: (options?: { force?: boolean }) => Promise<void>
   refreshLookup: () => Promise<void>
+  /* The site asked again for the code lookup or the cottages, whatever the
+     cached copy's age: the code gate's second look before it turns a code
+     away. True when what the app holds now left the site in this call or
+     within the last minute (such a copy is taken at its word, so a run of
+     wrong codes costs one request); false offline, and when the site did
+     not answer in time. Resolves once the app has rendered with the
+     answer, so a caller can act on it at once. */
+  reload: (kind: 'cottages' | 'lookup') => Promise<boolean>
   cottageBySlug: (slug: string) => Cottage | undefined
   /* Warms the image cache with the photos of the given cottages; the
      progress provider passes the found ones. */
@@ -44,6 +54,17 @@ export type ContentValue = {
 type Kind = 'cottages' | 'rewards' | 'lookup'
 
 const ALL_KINDS: Kind[] = ['cottages', 'rewards', 'lookup']
+const MAX_AGE_MS: Record<Kind, number> = {
+  cottages: CACHE_MAX_AGE_MS.stories,
+  rewards: CACHE_MAX_AGE_MS.rewards,
+  lookup: CACHE_MAX_AGE_MS.codeLookup,
+}
+/* `reload` does not ask the site again for a copy this young. */
+const RELOAD_MIN_AGE_MS = 60_000
+/* How long `reload` waits for the site. Someone is looking at the code
+   boxes meanwhile: the lookup is one small file, the cottages are a file
+   per story. */
+const RELOAD_TIMEOUT_MS = { lookup: 5_000, cottages: ATTEMPT_TIMEOUT_MS } as const
 const NO_ENTRIES: CachedEntries = { cottages: null, rewards: null, lookup: null }
 const FOREGROUND_MIN_INTERVAL_MS = 60_000
 
@@ -87,16 +108,24 @@ export function ContentProvider({ initial, children }: { initial: BootResult; ch
      rejected and entries served stale whose background refresh never came. */
   const failed = useRef(new Set<Kind>())
   const staleKinds = useRef(new Set<Kind>())
+  /* When each kind in hand left the site, where its age starts: read from
+     the boot entries, written by every load. */
+  const heldAt = useRef<Record<Kind, { storedAt: string } | null>>({ cottages: boot.cottages, rewards: boot.rewards, lookup: boot.lookup })
 
-  const run = useCallback(async (kinds: Kind[], force = false) => {
+  /* Resolves with the kinds the site answered for in this call. */
+  const run = useCallback(async (kinds: Kind[], force = false): Promise<Kind[]> => {
     const lang = languageRef.current
     const offline = onlineRef.current === false
     /* A language switch mid-flight abandons the old language's results. */
     const alive = () => mounted.current && languageRef.current === lang
-    const track = (kind: Kind, isStale: boolean) => {
+    /* What a load brought: where its age starts, and whether its refresh
+       is still owed. */
+    const hold = (kind: Kind, storedAt: string, isStale: boolean) => {
+      heldAt.current[kind] = { storedAt }
       if (isStale) staleKinds.current.add(kind)
       else staleKinds.current.delete(kind)
     }
+    const answered: Kind[] = []
     const jobs: Promise<void>[] = []
 
     if (kinds.includes('cottages')) {
@@ -104,17 +133,18 @@ export function ContentProvider({ initial, children }: { initial: BootResult; ch
         loadCottagesCached(lang, {
           offline,
           force,
-          revalidate: (fresh) => {
+          revalidate: (fresh, storedAt) => {
             if (!alive()) return
             setCottages(fresh)
             setStale(false)
-            track('cottages', false)
+            hold('cottages', storedAt, false)
           },
         })
           .then((result) => {
             if (!alive()) return
             failed.current.delete('cottages')
-            track('cottages', result.stale)
+            hold('cottages', result.storedAt, result.stale)
+            if (result.fetched) answered.push('cottages')
             setCottages(result.value)
             setStale(result.stale)
             setStatus('ready')
@@ -134,16 +164,17 @@ export function ContentProvider({ initial, children }: { initial: BootResult; ch
         loadRewardsCached(lang, {
           offline,
           force,
-          revalidate: (fresh) => {
+          revalidate: (fresh, storedAt) => {
             if (!alive()) return
             setRewards(fresh)
-            track('rewards', false)
+            hold('rewards', storedAt, false)
           },
         })
           .then((result) => {
             if (!alive()) return
             failed.current.delete('rewards')
-            track('rewards', result.stale)
+            hold('rewards', result.storedAt, result.stale)
+            if (result.fetched) answered.push('rewards')
             setRewards(result.value)
           })
           .catch(() => {
@@ -158,16 +189,17 @@ export function ContentProvider({ initial, children }: { initial: BootResult; ch
         loadCodeLookupCached({
           offline,
           force,
-          revalidate: (fresh) => {
+          revalidate: (fresh, storedAt) => {
             if (!mounted.current) return
             setLookup(fresh)
-            track('lookup', false)
+            hold('lookup', storedAt, false)
           },
         })
           .then((result) => {
             if (!mounted.current) return
             failed.current.delete('lookup')
-            track('lookup', result.stale)
+            hold('lookup', result.storedAt, result.stale)
+            if (result.fetched) answered.push('lookup')
             setLookup(result.value)
             setLookupStatus('ready')
           })
@@ -180,6 +212,7 @@ export function ContentProvider({ initial, children }: { initial: BootResult; ch
     }
 
     await Promise.all(jobs)
+    return answered
   }, [])
 
   /* Stories and rewards are language-specific, so they reload on every
@@ -193,20 +226,22 @@ export function ContentProvider({ initial, children }: { initial: BootResult; ch
     staleKinds.current.clear()
     const fromBoot = firstRun.current && initial.language === language
     firstRun.current = false
-    const freshAtBoot = (kind: Kind) =>
-      kind === 'cottages'
-        ? isFresh(boot.cottages, CACHE_MAX_AGE_MS.stories)
-        : kind === 'rewards'
-          ? isFresh(boot.rewards, CACHE_MAX_AGE_MS.rewards)
-          : isFresh(boot.lookup, CACHE_MAX_AGE_MS.codeLookup)
-    const kinds = fromBoot ? ALL_KINDS.filter((kind) => !freshAtBoot(kind)) : ALL_KINDS
+    /* Another language's stories and rewards are not this one's to age. */
+    if (!fromBoot) {
+      heldAt.current.cottages = null
+      heldAt.current.rewards = null
+    }
+    const kinds = fromBoot ? ALL_KINDS.filter((kind) => !isFresh(heldAt.current[kind], MAX_AGE_MS[kind])) : ALL_KINDS
     if (kinds.length) void run(kinds)
-  }, [language, initial.language, boot, run])
+  }, [language, initial.language, run])
 
-  /* Back online or back in the foreground: retry what failed and revalidate
-     what is stale; nothing else moves. */
+  /* Back online or back in the foreground: retry what failed, revalidate
+     what is stale, and ask again for what has grown past its age while the
+     app stayed open; nothing else moves. */
   const retry = useCallback(() => {
-    const kinds = ALL_KINDS.filter((kind) => failed.current.has(kind) || staleKinds.current.has(kind))
+    const kinds = ALL_KINDS.filter(
+      (kind) => failed.current.has(kind) || staleKinds.current.has(kind) || !isFresh(heldAt.current[kind], MAX_AGE_MS[kind]),
+    )
     if (kinds.length) void run(kinds)
   }, [run])
   useReconnect(retry)
@@ -225,6 +260,42 @@ export function ContentProvider({ initial, children }: { initial: BootResult; ch
     setLookupStatus((current) => (current === 'error' ? 'loading' : current))
     await run(['lookup'], true)
   }, [run])
+
+  /* A wait for the app to have rendered with what a load brought, every
+     provider below included (the progress rules count a discovery against
+     the number of cottages). Each wait takes a number and is let go by the
+     render that carries it, which also carries everything set before. */
+  const [renderedWait, setRenderedWait] = useState(0)
+  const lastWait = useRef(0)
+  const waits = useRef<Array<{ wait: number; done: () => void }>>([])
+  useEffect(() => {
+    const carried = waits.current.filter(({ wait }) => wait <= renderedWait)
+    waits.current = waits.current.filter(({ wait }) => wait > renderedWait)
+    carried.forEach(({ done }) => done())
+  }, [renderedWait])
+  const rendered = useCallback(
+    () =>
+      new Promise<void>((done) => {
+        const wait = ++lastWait.current
+        waits.current.push({ wait, done })
+        setRenderedWait(wait)
+      }),
+    [],
+  )
+
+  const reload = useCallback(
+    async (kind: 'cottages' | 'lookup') => {
+      if (onlineRef.current === false) return false
+      if (isFresh(heldAt.current[kind], RELOAD_MIN_AGE_MS)) return true
+      const answered = await withTimeout(run([kind], true), RELOAD_TIMEOUT_MS[kind]).then(
+        (kinds) => kinds.includes(kind),
+        () => false,
+      )
+      await rendered()
+      return answered
+    },
+    [run, rendered],
+  )
 
   /* Reward art is small and shown on the Kronika, the celebration and the
      reward sheet; warm it as soon as the config lands. */
@@ -262,10 +333,11 @@ export function ContentProvider({ initial, children }: { initial: BootResult; ch
       stale,
       refresh,
       refreshLookup,
+      reload,
       cottageBySlug,
       prefetchStoryPhotos,
     }),
-    [language, cottages, rewards, lookup, lookupStatus, status, stale, refresh, refreshLookup, cottageBySlug, prefetchStoryPhotos],
+    [language, cottages, rewards, lookup, lookupStatus, status, stale, refresh, refreshLookup, reload, cottageBySlug, prefetchStoryPhotos],
   )
 
   return <ContentContext.Provider value={value}>{children}</ContentContext.Provider>
