@@ -113,7 +113,9 @@ function useElfWaiting(): number {
   const { t } = useTranslation()
   const router = useRouter()
   const toast = useToast()
-  const segments = useSegments()
+  /* Read as plain strings: the routes' generated types are not in the
+     repository, and without them a path is typed as a single segment. */
+  const segments: readonly string[] = useSegments()
   const { state, hatchReady } = useElf()
   const unnamed = Boolean(state && state.hatched && state.starter === null)
   const rewardWaiting = Boolean(state && state.daily.rewardPicked === null)
