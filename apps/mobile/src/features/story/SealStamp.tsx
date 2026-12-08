@@ -1,14 +1,15 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated'
-import { scheduleOnRN } from 'react-native-worklets'
 import { useTranslation } from 'react-i18next'
 import { FoundIcon, GlowPulse, SPRINGS, colors, iconSize, useReducedMotion } from '../../ui'
 
 /* The seal of a fresh discovery: a gold round badge stamped over the hero's
-   bottom edge. It springs from small to full size a beat after the story
-   opens, with a glow breathing behind it; the parent answers the settled
-   spring with a haptic. Under reduced motion it is simply there. */
+   bottom edge, the same one that came down on the medallion a moment ago
+   (src/features/discovery). It springs from small to full size a beat after
+   the story opens, with a glow breathing behind it, in silence: the phone
+   stirred for the discovery itself. Under reduced motion it is simply
+   there. */
 
 export const SEAL_SIZE = 72
 /* How far the seal overlaps the hero above it. */
@@ -16,25 +17,13 @@ export const SEAL_OVERLAP = SEAL_SIZE / 2
 const STAMP_DELAY_MS = 250
 const START_SCALE = 0.4
 
-export function SealStamp({ onSettled }: { onSettled?: () => void }) {
+export function SealStamp() {
   const { t } = useTranslation()
   const reduceMotion = useReducedMotion()
   const scale = useSharedValue(reduceMotion ? 1 : START_SCALE)
 
-  /* The latest callback, read when the spring lands. */
-  const settled = useRef(onSettled)
   useEffect(() => {
-    settled.current = onSettled
-  })
-
-  useEffect(() => {
-    const fire = () => settled.current?.()
-    scale.value = withDelay(
-      STAMP_DELAY_MS,
-      withSpring(1, SPRINGS.gentle, (finished) => {
-        if (finished) scheduleOnRN(fire)
-      }),
-    )
+    scale.value = withDelay(STAMP_DELAY_MS, withSpring(1, SPRINGS.gentle))
   }, [scale])
 
   const motion = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }))

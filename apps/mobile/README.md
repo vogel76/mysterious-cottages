@@ -254,6 +254,8 @@ app/                     expo-router routes
   scan.tsx               the QR scanner, full screen under a transparent bar with torch and close items
   cottages.tsx           every cottage, found first, with a search box and an undiscovered-only filter: one page
                          sheet from the Atlas's search control (keyboard up) and the Kronika's progress card
+  discovery/[slug].tsx   the moment of a discovery, a transparent modal that takes the code gate's place when a cottage
+                         is found for the first time and leads on to its story
   story/[slug].tsx       the story as a page sheet: the unlock ceremony the first time, a plain revisit later
   celebrate.tsx          the reward reveal, a transparent modal the Atlas presents after a story
   reward/[id].tsx        one reward card, a sheet that opens at three fifths and can be pulled to the top
@@ -306,18 +308,18 @@ src/
                          audio (expo-audio: the story player and the app's audio session), recordings (file system), maps hand-off, position, reachability store,
                          store billing (the coffee), the support ledger, the ads SDK with Google's consent (ads.ts),
                          the elf's local notifications (notifications.ts) and their device store (reminders-store.ts),
-                         the switch of the elf's sounds (sounds-store.ts), haptics, accessibility announcements
+                         the switch of the app's sounds (sounds-store.ts), haptics, accessibility announcements
   providers/             BootProvider, NetworkProvider, SessionProvider, ContentProvider, ProgressProvider, ToastProvider,
                          SupportProvider (the store connection, the coffee menu and the dust packs, the receipt of support),
                          ElfProvider (the companion's state), useCloseModal (the one way a modal route closes)
-  features/              screen-level components per area: atlas/, code/, cottages/ (the directory both tabs open), story/, kronika/, ranking/, profile/, welcome/
+  features/              screen-level components per area: atlas/, code/, discovery/ (the moment of a find), cottages/ (the directory both tabs open), story/, kronika/, ranking/, profile/, welcome/
   features/profile/      the settings list, the account screen (the identity header, the leaderboard entry with the
                          photo switch, the finds, sign-out and the delete-account confirm) and the nickname editor
   features/support/      supporting Chatynkowo: the sheet, the coffee menu and the dust packs with the store product
                          ids (tips.ts), the rewarded ad (useRewardedSupportAd.ts, the elf's shop uses it too), the
                          ledger hook, and the invitation card (SupportCard.tsx) the other screens mount
-  features/preferences/  the preferences screen: the switches of the elf's reminders (RemindersSection.tsx) and sounds
-                         (SoundsSection.tsx), where the
+  features/preferences/  the preferences screen: the switches of the elf's reminders (RemindersSection.tsx) and of the
+                         app's sounds (SoundsSection.tsx), where the
                          consent to ads stands and the row that opens Google's form again (the privacy options in the
                          EEA), with the consent hook on top of src/lib/ads.ts
   features/elf/          the elf companion, on the rules in packages/core (elf.ts: the needs, the day's quests,
@@ -374,8 +376,11 @@ elf, the collection with the leaderboard on its stack, the profile); entering a 
 lives in a sheet reachable from the tab bar's centre button, the cottage sheet, the
 onboarding, the empty states and plaque links, so every `/code` href still
 works. A discovery runs in place (the sheet or the scanner shows the
-outcome), the story replaces that screen, and the Atlas presents the reward
-reveal once the story has closed. Supporting Chatynkowo is an action too,
+outcome); the moment of the discovery replaces that screen when the cottage
+is found for the first time and leads on to the story (a cottage found
+before goes straight to its story, as a revisit), and the Atlas presents
+the reward reveal once the story has closed (see "The moment of a
+discovery"). Supporting Chatynkowo is an action too,
 a sheet (`/support`) opened by the invitation card wherever it is mounted
 (see "Supporting Chatynkowo"); so is changing the nickname, a sheet
 (`/nickname`) opened from the account screen and from the Ranking. The
@@ -383,6 +388,70 @@ Elf tab follows the same split: the tab is the destination, the evolution
 card (`/elf-evolve`) is a modal over it. Motion goes through the tokens in
 `src/ui/motion` (reanimated 4, system reduce-motion respected) and haptics
 through `src/lib/haptics.ts`.
+
+### The moment of a discovery
+
+Finding a cottage is what the whole expedition is for, so the app stops
+for it. The code gate (`useCodeEntry`) shows the accepted line and a wave
+running along the four boxes, then puts `/discovery/[slug]` in its own
+place: a transparent modal over whatever was there
+(`src/features/discovery/`). The screen goes dark, light gathers to a
+point for a little under a second while motes of gold are drawn in, the
+phone ticks faster and faster and a run of plucks climbs; then the cottage
+bursts out of the light as a gold medallion with its first photo, in a
+flash, two rings running out and a shower of sparks, under the heaviest
+haptic the phone has and a chord of bells. The seal of the find comes down
+on the medallion with the success haptic, the cottage's name and "Nowa
+opowieść odblokowana" rise in, the expedition's ring turns from the count
+before the find to the new one with a "+1" (and, when this very find
+earned a level, its name in gold; the reward's own card still follows the
+story), and the one button, "Otwórz opowieść", replaces the screen with
+the story, which opens with its ceremony as before. What stays on screen
+while the seeker looks is alive: the rays turn slowly behind the medallion,
+a halo breathes, a few sparkles drift up.
+
+- `timeline.ts` holds every moment of it in milliseconds; the rise's
+  plucks in `art/sounds/synth.py` (`RISE_AT`) are written to the same
+  moments, so a change in one is a change in the other.
+- `DiscoveryReveal.tsx` is the screen and owns the timeline: the shared
+  values, the haptics, the sounds, the count. The timeline does not start
+  when the screen is rendered but when it is really there: once the
+  medallion's place is laid out and the UI thread has drawn three frames
+  in a row without a hitch (or 700 ms after the layout, for a device that
+  never gives such a run). What moves on the UI thread and what is timed
+  in JavaScript leave together from that one instant, so a slow mount
+  only delays the moment and never lets its halves drift apart.
+- `DiscoveryBurst.tsx` is the light, one Skia canvas under the words,
+  centred on the medallion the screen measures. It is kept light to mount,
+  because the screen has to be there the instant the code is accepted: the
+  rays, the halo and the flash are a handful of nodes, and every particle
+  (the motes, the rings, the sparks, the drifting sparkles, eighty-odd
+  shapes) is drawn by one worklet into one picture per frame. A node and
+  two derived values per particle looked the same and held the JavaScript
+  thread for about two seconds on a development build before the screen
+  appeared. Nothing is random at run time: the sparks' ways come from a
+  seeded generator.
+- `DiscoveryMedallion.tsx` and `DiscoveryProgress.tsx` are views: the
+  medallion keeps the house glyph when the cottage has no photo or the
+  device cannot fetch it in the field (the picture is not shown until its
+  bytes are in), and the count speaks the same lines as the Atlas's quest
+  card.
+- `useDiscoverySounds.ts` holds the two players. Making a player is the
+  slowest thing the screen would have to do as it mounts, so they are made
+  ahead, while the seeker is still at the code gate (a beat after the
+  sheet or the scanner opens), shared and counted, and let go a few
+  seconds after their last holder, so the chord rings out under the story
+  instead of being cut off with the screen.
+- A touch anywhere, or Android's back, jumps to the end of the moment (the
+  find is still sounded and felt, once); only the button leaves it, so a
+  find is never backed out of. Under reduced motion nothing gathers or
+  flies: the end state is simply there, with the chord and one haptic.
+- The route only ever shows this session's latest find. Anything else that
+  lands on it (a link, a restored screen) is sent on: to the story as a
+  revisit, to the cottage's clue in the Atlas, or to the Atlas. A
+  development build replays the moment of any found cottage with
+  `chatynkowo:///discovery/<slug>?replay=1`, which is how it is worked on
+  without spending a code.
 
 ## How the data flows
 
@@ -600,15 +669,15 @@ through `src/lib/haptics.ts`.
 | Position | `expo-location` | foreground permission asked from the locate control; once granted the Atlas watches the position while it is focused (balanced accuracy, 20 m) and shows it as a dot under the pins; the launch's first fix frames the seeker with the nearest cottage (unless they moved the map or framed a cottage already), the control centres the map; a one-time grant that lapsed while the app was away is asked for again by the Atlas, once per launch, once the seeker has located themselves before |
 | Splash | `expo-splash-screen` | the brand logo on the page colour until the fonts and the bootstrap (language, progress, cached content, flags; capped at 1500 ms) are in, then a 300 ms fade into a fully formed first frame |
 | Story audio | `expo-audio` | background playback (`UIBackgroundModes: audio` via its plugin) and lock-screen / notification controls (`setActiveForLockScreen`); a language without a recording falls back to the Polish original when the file fails to load |
-| The elf's sounds | `expo-audio` | short CC0 sounds for what happens to the elf and the fire's crackle under the room (`src/features/elf/useElfSounds.ts`, the files and their authors in `assets/elf/sounds/CREDITS.md`), only while the Elf tab is in view and the preferences' switch is on; the app's audio session is the story's or the effects' one, whichever played last (`enterAudioSession` in `src/lib/audio.ts`): the effects mix with whatever else plays, never take the audio focus, and keep quiet while the phone is on silent or vibrate (expo-audio's `playsInSilentMode: false` reads the ringer mode on Android) |
+| The app's sounds | `expo-audio` | short CC0 sounds for what happens to the elf and the fire's crackle under the room (`src/features/elf/useElfSounds.ts`, the files and their authors in `assets/elf/sounds/CREDITS.md`), only while the Elf tab is in view, and the two synthesised sounds of a discovery (`src/features/discovery/useDiscoverySounds.ts`), all under the preferences' one switch; the app's audio session is the story's or the effects' one, whichever played last (`enterAudioSession` in `src/lib/audio.ts`): the effects mix with whatever else plays, never take the audio focus, and keep quiet while the phone is on silent or vibrate (expo-audio's `playsInSilentMode: false` reads the ringer mode on Android) |
 | Recordings offline | `expo-file-system` | "Save on this device" downloads the mp3 into the document directory, one folder per language; a saved file plays from disk |
 | QR | `expo-camera` | `CameraView` scanning `qr` only, torch from the header; the code is resolved on the scanner itself through the same `useCodeEntry` as manual entry |
 | Cottage scene | `@shopify/react-native-skia` | the elf's cottage (`src/features/elf/cottage`): one full-screen `Canvas` whose transforms, opacities and control values are Reanimated shared values, so every loop and reaction runs on the UI thread with no React state per frame; the room is the Blender plate as an `Image`, the furniture its rendered crops and the elf an `Atlas` node fed one cell per frame from the packed sheets (`src/features/elf/sprites`); the room is designed in room units (1000 by 1300, the plate's pixels) and scaled to cover the band between the tab's top strip and its bottom band; the canvas is `opaque` (the room covers it anyway), which backs it with a SurfaceView on Android, the cheapest path and the only one that draws on the emulator |
-| Tabs and stacks | `react-native-screens` through expo-router | a custom tab bar (`Tabs` from expo-router/js-tabs with the `tabBar` prop; it reports its height through `useTabBarHeight` so screens keep clear of it), native stack headers (transparent with the system glass on iOS), `transparentModal` routes carrying the shared sheet (src/ui/Sheet.tsx) for the code, reward and rules, `modal` page sheets for the story and the cottage list |
+| Tabs and stacks | `react-native-screens` through expo-router | a custom tab bar (`Tabs` from expo-router/js-tabs with the `tabBar` prop; it reports its height through `useTabBarHeight` so screens keep clear of it), native stack headers (transparent with the system glass on iOS), `transparentModal` routes carrying the shared sheet (src/ui/Sheet.tsx) for the code, reward and rules, a `transparentModal` that fades in for the moment of a discovery, `modal` page sheets for the story and the cottage list |
 | Sheets | `@gorhom/bottom-sheet` | one base for every sheet: the in-screen parchment panel over the map (three snaps, the map stays pannable, the camera keeps room for it) and the sheet routes (the code gate, a reward, the rules), which open at their own height or part-way and can be pulled to the top; a scroll inside moves the content first; a sheet route can pin a footer under its scroll (the tree's node card), kept in view whatever is tapped above |
 | Motion | `react-native-reanimated` 4 + `react-native-gesture-handler` | springs, entrances, the progress ring, the scrub bar, the toast gesture; every animation passes `ReduceMotion.System` |
 | Reminders | `expo-notifications` | local notifications only (no push token, no server): the elf's reminders scheduled on the device when the app goes to the background and dropped when it comes back (`src/lib/notifications.ts`, `src/features/elf/useElfReminders.ts`); one Android channel of the default importance, so the phone's settings decide the sound and the vibration; the small icon is `assets/notification-icon.png` (the monochrome app icon as a white silhouette), tinted with the gold accent; `POST_NOTIFICATIONS` comes with the library and is asked for only after the player says yes to the elf |
-| Haptics | `expo-haptics` | one module (`src/lib/haptics.ts`) and only three moments: medium on the seal of a fresh find, success on an accepted code and a revealed reward, error on a refused code; no control, tab, pager or toast vibrates; iOS uses the UIKit generators, Android the system `HapticFeedbackConstants` through `performAndroidHapticsAsync` (the OEM's short click, under the system touch-feedback setting and intensity), with the Vibrator notification patterns kept only for success and error below API 30 |
+| Haptics | `expo-haptics` | one module (`src/lib/haptics.ts`) and only the moments of a discovery: success on an accepted code, then in the moment of the find four light ticks while the light gathers, the heavy stamp as the cottage bursts out and success as the seal lands, success again on a revealed reward, and error on a refused code; no control, tab, pager or toast vibrates, and the story's seal no longer does (the moment before it has already stamped); iOS uses the UIKit generators (light and heavy impacts, the notification types), Android the system `HapticFeedbackConstants` through `performAndroidHapticsAsync` (the clock tick, the long press, confirm and reject: the OEM's own effects, under the system touch-feedback setting and intensity), with the Vibrator notification patterns kept only for success and error below API 30 |
 | Images | `expo-image` | `ContentImage`: memory and disk cache, cross-dissolve, retries with a backoff and on reconnect, a quiet fallback after the last failure, prefetch of the reward art and the found cottages' photos |
 | Legal pages | `expo-web-browser` | the terms and privacy pages open in an in-app browser sheet |
 | Problem report | `expo-device`, `expo-mail-composer` | the phone's brand, model and system for the diagnostics report (the device's own name, which is the owner's, is not read); the system mail composer with the report attached (`MFMailComposeViewController` on iOS, a mail intent on Android). The composer's config plugin is left out: it only declares mail apps' URL schemes for `getClients()`, which the app does not call |
@@ -1498,7 +1567,8 @@ like the egg's knock, warm hush and lullaby, soft, short and low,
 nothing above 2 kHz to grate. A move in a game sounds, a button around
 it never does. A sound asked for again within its own gap (taps in a row) is let
 go. The preferences carry the one switch (`SoundsSection`, on by
-default, `src/lib/sounds-store.ts`). Left out on purpose: haptics (the
+default, `src/lib/sounds-store.ts`), which a discovery's two sounds obey
+too. Left out on purpose: haptics (the
 product rule stands: the app vibrates only for a plaque code and a
 reward, never in the elf's tab; the elf's reminders are system
 notifications and ring as the phone is set).

@@ -20,7 +20,12 @@ assets/elf/sounds (the recorded ones are CC0 previews, see CREDITS.md):
   tap on the shell, a warm hush with a few ember crackles for the warming,
   and a short lullaby for the rocking;
 - the elf's applause: four soft claps of small hands, on the beats of the
-  clap clip (art/blender/elf.py), so the hands are heard as they meet.
+  clap clip (art/blender/elf.py), so the hands are heard as they meet;
+- the discovery of a cottage (src/features/discovery), in two parts the
+  screen plays at its own two moments: the gathering, a run of plucks
+  climbing faster and faster under a breath of air that swells, and the
+  find itself, a soft low thump under a bright chord of bells left to
+  ring, with a few high bells twinkling up over it.
 
 A bell tone is a sine with two quiet overtones under a fast attack and an
 exponential decay, so it rings like a small marimba bar rather than
@@ -307,6 +312,61 @@ def claps() -> list[float]:
     return normalised(mix)
 
 
+def air(seconds: float, seed: int) -> list[float]:
+    """A breath of bright air: white noise with its low end taken out
+    (what a one-pole low-pass leaves behind), then softened a little."""
+    rng = random.Random(seed)
+    raw = [rng.random() * 2 - 1 for _ in range(int(RATE * seconds))]
+    low = lowpass(raw, 0.8)
+    return normalised(lowpass([value - dark for value, dark in zip(raw, low)], 0.3))
+
+
+# The gathering before a discovery: the moments of its plucks, each gap
+# shorter than the one before, and the second the find lands on (the
+# screen's own timeline, src/features/discovery/timeline.ts).
+RISE_NOTES = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5]
+RISE_AT = [0.0, 0.2, 0.37, 0.51, 0.62, 0.71, 0.78, 0.84]
+RISE_SECONDS = 0.95
+
+
+def discovery_rise() -> list[float]:
+    """The light gathering: eight plucks up the pentatonic scale from G4 to
+    C6, quicker and a little louder each time, under a breath of air that
+    swells towards the find and stops with it."""
+    parts = [(at, pluck(frequency, 0.26), 0.4 + 0.05 * index) for index, (frequency, at) in enumerate(zip(RISE_NOTES, RISE_AT))]
+    breath = air(RISE_SECONDS, seed=31)
+    tail = int(RATE * 0.03)
+    swell = []
+    for i, value in enumerate(breath):
+        t = i / RATE
+        release = min(1.0, (len(breath) - i) / tail)
+        swell.append(value * (t / RISE_SECONDS) ** 2 * release)
+    parts.append((0.0, swell, 0.22))
+    return mixed(parts)
+
+
+def discovery_found() -> list[float]:
+    """The find: a soft low thump (the seal coming down) under a C major
+    chord of bells from C4 to C6 left to ring, four high bells twinkling
+    up over it (E6, G6, C7, E7), and a breath of air fading under all of
+    it."""
+    thump = glide(165, 62, 0.45, 0.16, 10, second=0.6)
+    snap = [min(1.0, (i / RATE) / 0.002) * math.exp(-(i / RATE) * 70) * value for i, value in enumerate(noise(0.08, 0.5, seed=17))]
+    parts: list[tuple[float, list[float], float]] = [(0.0, thump, 0.85), (0.0, normalised(snap), 0.35)]
+    chord = [(261.63, 0.5), (392.0, 0.38), (523.25, 0.6), (659.25, 0.5), (783.99, 0.48), (1046.5, 0.4)]
+    for frequency, gain in chord:
+        parts.append((0.0, tone(frequency, 2.6, (0.3, 0.1), decay=1.7, attack=0.004), gain))
+    for index, frequency in enumerate([1318.51, 1567.98, 2093.0, 2637.02]):
+        parts.append((0.14 + 0.11 * index, tone(frequency, 0.9, (0.2,), decay=5.5, attack=0.003), 0.26 - 0.03 * index))
+    breath = air(1.6, seed=37)
+    parts.append((0.0, [value * math.exp(-(i / RATE) * 3.2) for i, value in enumerate(breath)], 0.12))
+    ring = mixed(parts)
+    tail = int(RATE * 0.08)
+    for k in range(tail):
+        ring[-1 - k] *= k / tail
+    return ring
+
+
 def write(name: str, samples: list[float], volume: float) -> None:
     with wave.open(str(OUT / name), 'wb') as out:
         out.setnchannels(1)
@@ -341,4 +401,6 @@ if __name__ == '__main__':
     write('egg-warm.wav', hush(), volume=0.6)
     write('egg-lullaby.wav', lullaby(), volume=0.8)
     write('clap.wav', claps(), volume=0.7)
-    print('written', ', '.join([*NOTES, *GAME_SOUNDS, 'refuse.wav', 'egg-knock.wav', 'egg-warm.wav', 'egg-lullaby.wav', 'clap.wav']), 'to', OUT)
+    write('discovery-rise.wav', discovery_rise(), volume=0.6)
+    write('discovery-found.wav', discovery_found(), volume=0.8)
+    print('written', ', '.join([*NOTES, *GAME_SOUNDS, 'refuse.wav', 'egg-knock.wav', 'egg-warm.wav', 'egg-lullaby.wav', 'clap.wav', 'discovery-rise.wav', 'discovery-found.wav']), 'to', OUT)

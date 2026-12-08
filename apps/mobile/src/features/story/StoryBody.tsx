@@ -23,10 +23,9 @@ export type StoryBodyProps = {
   /* The level earned by this find, when there is one. */
   newReward: { name: string } | null
   onOpenReward: () => void
-  onSealSettled: () => void
 }
 
-export function StoryBody({ cottage, ceremony, foundAt, newReward, onOpenReward, onSealSettled }: StoryBodyProps) {
+export function StoryBody({ cottage, ceremony, foundAt, newReward, onOpenReward }: StoryBodyProps) {
   const { t, i18n } = useTranslation()
   const sides = useReadablePadding(space.lg)
   const mode = ceremony ? 'ceremony' : 'revisit'
@@ -36,7 +35,7 @@ export function StoryBody({ cottage, ceremony, foundAt, newReward, onOpenReward,
 
   return (
     <View style={[styles.body, readable, sides]}>
-      {ceremony ? <SealStamp onSettled={onSealSettled} /> : null}
+      {ceremony ? <SealStamp /> : null}
       <StoryUnlockReveal mode={mode} order={next()}>
         <View style={styles.unlockRow}>
           <FoundIcon size={iconSize.md} weight="fill" color={ceremony ? colors.success : colors.inkSoft} />

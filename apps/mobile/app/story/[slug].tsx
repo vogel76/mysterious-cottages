@@ -10,13 +10,12 @@ import type { Cottage } from '@chatynkowo/core'
 import { StoryBody } from '../../src/features/story/StoryBody'
 import { HERO_ASPECT, HERO_UNDER_BAR, StoryHero } from '../../src/features/story/StoryHero'
 import { announce } from '../../src/lib/announce'
-import { haptic } from '../../src/lib/haptics'
 import { useCloseModal, useContent, useProgress } from '../../src/providers'
 import { Button, NATIVE_HEADER_HEIGHT, Screen, Text, colors, readable, sizes, space, useReadablePadding, withAlpha } from '../../src/ui'
 
 /* A cottage's tale, presented as a modal: the first time straight from the
-   code gate with the unlock ceremony (`unlocked=1`), later from the Atlas as
-   a plain revisit. One body serves both. The gate above it never exposes a
+   moment of its discovery (app/discovery/[slug].tsx) with the unlock
+   ceremony (`unlocked=1`), later from the Atlas as a plain revisit. One body serves both. The gate above it never exposes a
    tale for a cottage that has not been found: such a link lands on the
    cottage's clue in the Atlas instead. */
 
@@ -105,8 +104,6 @@ function StoryView({ cottage, ceremony }: { cottage: Cottage; ceremony: boolean 
     close()
   }, [requestCelebration, close])
 
-  const sealSettled = useCallback(() => haptic('medium'), [])
-
   const bottomPadding = insets.bottom + (ceremony ? STICKY_CLEARANCE + space.lg : space.xxl)
 
   return (
@@ -125,7 +122,6 @@ function StoryView({ cottage, ceremony }: { cottage: Cottage; ceremony: boolean 
           foundAt={state.found[cottage.slug]?.foundAt ?? null}
           newReward={newReward}
           onOpenReward={openReward}
-          onSealSettled={sealSettled}
         />
       </Animated.ScrollView>
       {ceremony ? (

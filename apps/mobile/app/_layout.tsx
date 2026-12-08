@@ -37,8 +37,8 @@ import { TabBarHeightProvider, ToastHost, colors, fonts, headerRightItems, useAp
    Atlas with cached pins later. The providers (boot, network, account,
    content, progress, toasts, support) wrap a native stack whose gated first screens
    are the welcome pager and the tab bar, and whose other screens are
-   sheets and modals presented on top (among them the elf's sheets, its
-   games and the evolution card). New top-level surfaces are added here as
+   sheets and modals presented on top (among them the moment of a
+   discovery, the elf's sheets, its games and the evolution card). New top-level surfaces are added here as
    further Stack.Screen entries, new tabs in (tabs)/_layout.tsx. */
 
 void SplashScreen.preventAutoHideAsync()
@@ -228,6 +228,19 @@ function RootStack() {
         }}
       />
       <Stack.Screen name="cottages" options={pageSheet} />
+      {/* The moment a cottage is found (src/features/discovery): a
+          transparent modal that takes the code gate's place over the tabs
+          and gives its own to the tale; it leaves only by its button. */}
+      <Stack.Screen
+        name="discovery/[slug]"
+        options={{
+          presentation: 'transparentModal',
+          animation: 'fade',
+          headerShown: false,
+          contentStyle: { backgroundColor: 'transparent' },
+          gestureEnabled: false,
+        }}
+      />
       <Stack.Screen
         name="story/[slug]"
         options={{

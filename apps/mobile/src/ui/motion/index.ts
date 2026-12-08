@@ -22,6 +22,9 @@ export const SPRINGS = {
   settle: { damping: 22, stiffness: 220, mass: 0.9, reduceMotion: ReduceMotion.System },
   snappy: { damping: 26, stiffness: 320, reduceMotion: ReduceMotion.System },
   reveal: { damping: 18, stiffness: 160, reduceMotion: ReduceMotion.System },
+  /* The one spring that overshoots on purpose: a found cottage bursting
+     out of the light, its seal coming down on it. */
+  pop: { damping: 11, stiffness: 190, mass: 0.9, reduceMotion: ReduceMotion.System },
 } as const
 
 export const DURATIONS = { fast: 160, base: 240, slow: 420, reveal: 700 } as const

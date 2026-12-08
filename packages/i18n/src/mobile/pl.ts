@@ -73,6 +73,14 @@ export const mobilePl = {
     counter: '{{index}} z {{count}}',
     aria: 'Zdobyto nagrodę: {{name}}',
   },
+  /* The moment a cottage is found, before its tale opens: the line over
+     the medallion and what a screen reader says of the whole. The rest of
+     the screen speaks the shared lines (the unlocked story, the count, the
+     next level, the reward's name). */
+  discovery: {
+    eyebrow: 'Nowe odkrycie',
+    aria: 'Nowe odkrycie: {{title}}. {{found}} z {{total}} Chatynek.',
+  },
   kronika: {
     subtitle: 'Pieczęcie i odznaki z Twojej wyprawy',
     openListAria: 'Otwórz listę Chatynek: odkryte i te, które czekają',
@@ -171,7 +179,7 @@ export const mobilePl = {
   preferences: {
     title: 'Preferencje',
     row: 'Powiadomienia i prywatność',
-    rowFooter: 'Przypomnienia i dźwięki elfa, zgoda na reklamy i to, czy mogą być dopasowane do Ciebie.',
+    rowFooter: 'Przypomnienia i dźwięki, zgoda na reklamy i to, czy mogą być dopasowane do Ciebie.',
     lead: 'Reklamę zobaczysz tylko wtedy, gdy o nią poprosisz. Formularz zgody Google decyduje, czy może być dopasowana do Ciebie. Zgodę zmienisz albo cofniesz tutaj w każdej chwili, tak samo łatwo, jak ją wyrażasz.',
     adsTitle: 'Reklamy',
     consentRow: 'Zgoda na reklamy',
@@ -379,8 +387,8 @@ export const mobilePl = {
   },
   sounds: {
     sectionTitle: 'Dźwięki',
-    row: 'Dźwięki elfa',
-    footer: 'Elf chichocze, chrupie i pochrapuje, kiedy coś się dzieje w chatce. Dźwięki grają głośnością multimediów, nie przerywają muzyki i milkną, gdy telefon jest wyciszony albo na wibracjach.',
+    row: 'Dźwięki w aplikacji',
+    footer: 'Nowe odkrycie witają dzwonki, a elf chichocze, chrupie i pochrapuje, kiedy coś się dzieje w chatce. Dźwięki grają głośnością multimediów, nie przerywają muzyki i milkną, gdy telefon jest wyciszony albo na wibracjach.',
   },
   elf: {
     title: 'Twój Elf',

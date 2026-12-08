@@ -2,9 +2,9 @@ import { useSyncExternalStore } from 'react'
 import { STORAGE_KEYS } from '../config'
 import { readJson, writeJson } from './storage'
 
-/* Whether the elf's sounds play on this device, on by default (they
-   follow the phone's media volume and keep quiet while the phone is on
-   silent or vibrate anyway). The same shape as the reminders' store
+/* Whether the app's sounds (the elf's, its games', a discovery's) play on
+   this device, on by default (they follow the phone's media volume and
+   keep quiet while the phone is on silent or vibrate anyway). The same shape as the reminders' store
    (reminders-store.ts): one read of AsyncStorage, one snapshot,
    subscribers re-rendered on a change. */
 

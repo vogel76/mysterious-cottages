@@ -72,6 +72,10 @@ export const mobileEn: typeof mobilePl = {
     counter: '{{index}} of {{count}}',
     aria: 'Reward earned: {{name}}',
   },
+  discovery: {
+    eyebrow: 'New discovery',
+    aria: 'New discovery: {{title}}. {{found}} of {{total}} Cottages.',
+  },
   kronika: {
     subtitle: 'Seals and badges from your expedition',
     openListAria: 'Open the list of Cottages: found and still waiting',
@@ -155,7 +159,7 @@ export const mobileEn: typeof mobilePl = {
   preferences: {
     title: 'Preferences',
     row: 'Notifications and privacy',
-    rowFooter: 'The elf’s reminders and sounds, the consent to ads and whether they may be tailored to you.',
+    rowFooter: 'Reminders and sounds, the consent to ads and whether they may be tailored to you.',
     lead: 'You only ever see an ad when you ask for one. Google\'s consent form decides whether it may be tailored to you. You can change or withdraw the consent here at any time, as easily as you give it.',
     adsTitle: 'Ads',
     consentRow: 'Consent to ads',
@@ -331,8 +335,8 @@ export const mobileEn: typeof mobilePl = {
   },
   sounds: {
     sectionTitle: 'Sounds',
-    row: 'The elf’s sounds',
-    footer: 'The elf giggles, munches and snores when something happens in the cottage. The sounds play at the media volume, never stop your music and keep quiet while the phone is on silent or vibrate.',
+    row: 'Sounds in the app',
+    footer: 'Bells greet a new discovery, and the elf giggles, munches and snores when something happens in the cottage. The sounds play at the media volume, never stop your music and keep quiet while the phone is on silent or vibrate.',
   },
   elf: {
     title: 'Your Elf',

@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type ComponentRef } from 'react'
 import { Keyboard, Pressable, StyleSheet, useWindowDimensions } from 'react-native'
-import Animated, { cancelAnimation, interpolateColor, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated'
+import Animated, { cancelAnimation, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated'
 import { useTranslation } from 'react-i18next'
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet'
 import { DURATIONS, ReduceMotion, SPRINGS, Text, colors, radius, space, useReducedMotion } from '../../ui'
@@ -15,7 +15,8 @@ import { SHAKE_MS, useShake } from './useShake'
    anywhere on the row focuses it, which takes the focus back however the
    keyboard was put away. The input is the one control for assistive tech;
    the boxes are decoration. Each digit bumps its box, a check pulses the
-   row, an error shakes it red, an accepted code fills it gold. */
+   row, an error shakes it red, an accepted code fills it gold and runs a
+   wave along the boxes, one after another. */
 
 type PinInputProps = {
   value: string
@@ -31,6 +32,10 @@ const LENGTH = 4
 const MAX_BOX_WIDTH = 60
 const BOX_RATIO = 1.2
 const BUMP_MS = 90
+/* The accepted code's wave: how high a box jumps and how long after the
+   box before it. */
+const WAVE_SCALE = 1.16
+const WAVE_STEP_MS = 70
 const TONE_MS = 200
 const PULSE_HALF_MS = 700
 const PULSE_LOW = 0.6
@@ -80,7 +85,7 @@ export const PinInput = forwardRef<PinInputHandle, PinInputProps>(function PinIn
     <Pressable style={styles.wrap} onPress={() => input.current?.focus()} accessible={false}>
       <Animated.View style={[styles.boxes, shakeStyle]} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {Array.from({ length: LENGTH }, (_, index) => (
-          <PinBox key={index} digit={value[index] ?? ''} active={focused && keyboardShown && index === activeIndex} phase={phase} width={boxWidth} />
+          <PinBox key={index} index={index} digit={value[index] ?? ''} active={focused && keyboardShown && index === activeIndex} phase={phase} width={boxWidth} />
         ))}
       </Animated.View>
       <BottomSheetTextInput
@@ -105,7 +110,7 @@ export const PinInput = forwardRef<PinInputHandle, PinInputProps>(function PinIn
   )
 })
 
-function PinBox({ digit, active, phase, width }: { digit: string; active: boolean; phase: CodePhase; width: number }) {
+function PinBox({ index, digit, active, phase, width }: { index: number; digit: string; active: boolean; phase: CodePhase; width: number }) {
   const reduceMotion = useReducedMotion()
   const scale = useSharedValue(1)
   const tone = useSharedValue(PHASE_TONE[phase])
@@ -120,6 +125,11 @@ function PinBox({ digit, active, phase, width }: { digit: string; active: boolea
   useEffect(() => {
     tone.value = withTiming(PHASE_TONE[phase], { duration: TONE_MS, reduceMotion: ReduceMotion.System })
   }, [phase, tone])
+
+  useEffect(() => {
+    if (phase !== 'success') return
+    scale.value = withDelay(index * WAVE_STEP_MS, withSequence(withTiming(WAVE_SCALE, { duration: BUMP_MS, reduceMotion: ReduceMotion.System }), withSpring(1, SPRINGS.gentle)))
+  }, [phase, index, scale])
 
   useEffect(() => {
     const busy = phase === 'checking' || phase === 'waiting'

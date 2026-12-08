@@ -6,11 +6,15 @@ import { isValidCode } from '@chatynkowo/core'
 import { announce } from '../../lib/announce'
 import { resolveCode, resolveCodeOffline } from '../../lib/content'
 import { haptic } from '../../lib/haptics'
+import { useDiscoverySoundsHeld } from '../discovery/useDiscoverySounds'
 import { useContent, useOnline, useProgress } from '../../providers'
 
 /* The code gate, shared by the code sheet and the QR scanner: four digits
    are validated on the device against the cached lookup, the discovery is
-   applied once, and the story replaces the current screen. The sheet
+   applied once, and the current screen is replaced: by the moment of the
+   discovery (app/discovery/[slug].tsx, which leads on to the tale) when
+   the cottage is found for the first time, by the tale itself, as a
+   revisit, when it was found before. The sheet
    auto-submits at the fourth digit; the scanner submits what it read. A
    code typed before the lookup is on the device is held and checked the
    moment the lookup lands. A code the device does not know is checked
@@ -36,7 +40,7 @@ export type CodeEntryOptions = {
   /* A code carried in by a plaque link; submitted once per value. */
   codeParam?: string
   onOutcome?: (outcome: ResolveOutcome) => void
-  /* How long the accepted line stays before the story replaces the screen. */
+  /* How long the accepted line stays before the screen is replaced. */
   successDelayMs?: number
 }
 
@@ -44,6 +48,9 @@ type Message = { key: string; params?: Record<string, string> }
 
 const CODE_LENGTH = 4
 const SUCCESS_DELAY_MS = 400
+/* The gate has the discovery's sounds made ahead of the find, a beat
+   after it opens, so its own opening is not held up by them. */
+const SOUNDS_AFTER_MS = 350
 const MISMATCH_DELAY_MS = 800
 /* The boxes clear once the shake has finished. */
 const CLEAR_AFTER_ERROR_MS = 320
@@ -58,6 +65,7 @@ export function useCodeEntry({ expectedSlug, codeParam, onOutcome, successDelayM
   const { cottageBySlug, lookup, lookupStatus, reload } = useContent()
   const { discover } = useProgress()
   const online = useOnline()
+  useDiscoverySoundsHeld(SOUNDS_AFTER_MS)
 
   const [value, setValue] = useState('')
   const [phase, setPhase] = useState<CodePhase>('idle')
@@ -184,7 +192,8 @@ export function useCodeEntry({ expectedSlug, codeParam, onOutcome, successDelayM
         openTimer.current = setTimeout(
           () => {
             openTimer.current = null
-            router.replace({ pathname: '/story/[slug]', params: { slug: cottage.slug, unlocked: result.isNew ? '1' : '0' } })
+            if (result.isNew) router.replace({ pathname: '/discovery/[slug]', params: { slug: cottage.slug } })
+            else router.replace({ pathname: '/story/[slug]', params: { slug: cottage.slug, unlocked: '0' } })
           },
           isMismatch ? MISMATCH_DELAY_MS : current.successDelayMs,
         )

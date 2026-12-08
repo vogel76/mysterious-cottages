@@ -51,3 +51,5 @@ Not recorded but synthesised, so nothing to credit:
 | `egg-warm.wav` | warming the egg | a warm hush (noise under a gentle low-pass and a slow swell) with a few ember crackles |
 | `egg-lullaby.wav` | rocking the egg | a short lullaby on soft bells (sol-mi, sol-mi, la-sol) |
 | `clap.wav` | the elf's applause (the skill, a fair round of a game) | four soft claps of small hands, on the beats of the clap clip |
+| `discovery-rise.wav` | the light gathering before a cottage is revealed (the discovery's sounds are played by `src/features/discovery/useDiscoverySounds.ts`) | eight of the same warm plucks climbing from G4 to C6, each gap shorter than the one before, under a swell of soft air; the plucks fall on the moments of `src/features/discovery/timeline.ts`, the phone's ticks on every second one |
+| `discovery-found.wav` | the find: the cottage bursting out of the light | a low soft thump under a C major chord of bells left to ring for two and a half seconds, four high bells sparkling over it |
