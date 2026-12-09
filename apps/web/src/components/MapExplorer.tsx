@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Button, CloseIcon, CottageIcon, FoundIcon, IconButton, LinkButton, LocateIcon, NavigateIcon, PinIcon, ResetViewIcon, SearchIcon, SpinnerIcon, ZoomInIcon, ZoomOutIcon, iconSize } from '../ui'
+import { Button, CloseIcon, CottageIcon, FoundIcon, IconButton, LinkButton, LocateIcon, NavigateIcon, PanDownIcon, PanLeftIcon, PanRightIcon, PanUpIcon, PinIcon, ResetViewIcon, SearchIcon, SpinnerIcon, ZoomInIcon, ZoomOutIcon, iconSize } from '../ui'
 import L from 'leaflet'
 import 'leaflet.markercluster'
 import { COUNTRY_BOUNDS, countryAt, detectCountry, EUROPE_BOUNDS, countryName } from '@chatynkowo/core'
@@ -203,6 +203,16 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
     setLocateError(null)
     mapRef.current?.flyToBounds(homeBounds, { animate: true, duration: 1.15 })
   }, [homeBounds, closeCottage])
+
+  /* A press of a pan button moves the view by a third of the map, in the
+     direction of the button: what a drag does, for a pointer that cannot
+     drag. Leaflet keeps the move inside the map's bounds. */
+  const panMap = useCallback((x: number, y: number) => {
+    const map = mapRef.current
+    if (!map) return
+    const size = map.getSize()
+    map.panBy([Math.round((size.x * x) / 3), Math.round((size.y * y) / 3)])
+  }, [])
 
   /* Geolocation is requested here and only here — the browser's permission
      prompt appears the first time the visitor presses the locate button,
@@ -425,7 +435,7 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
       container.scrollLeft = 0
       const frame = container.getBoundingClientRect()
       const free = { top: frame.top, right: frame.right, bottom: frame.bottom, left: frame.left }
-      explorer.querySelectorAll<HTMLElement>('.map-topbar, .map-controls, .map-legend, .map-tip, .map-touch-exit, .cottage-panel').forEach((element) => {
+      explorer.querySelectorAll<HTMLElement>('.map-topbar, .map-controls, .map-controls__group, .map-pan, .map-legend, .map-tip, .map-touch-exit, .cottage-panel').forEach((element) => {
         const box = element.getBoundingClientRect()
         if (!box.width || !box.height || getComputedStyle(element).visibility === 'hidden') return
         /* Each lies along one edge of the map: the edge from which it
@@ -662,6 +672,10 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
     const normalized = query.trim().toLocaleLowerCase(locale)
     const match = cottages.find((cottage) => cottage.title.toLocaleLowerCase(locale).includes(normalized))
     if (!normalized || !match) {
+      /* The search has let go of the cottage it showed: its panel lies
+         where the message stands (on a phone its sheet leaves the message
+         no room), and a message under it would be said and not seen. */
+      if (selectedRef.current) closeCottage()
       setSearchMissed(true)
       return
     }
@@ -723,19 +737,37 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
           </datalist>
           <button type="submit">{t('map.searchSubmit')}</button>
         </form>
+        {/* In the bar, so that a message stands under the search wherever
+            the bar's rows put it, at any width and in either language. */}
+        {searchMissed && <p className="map-search-error" role="alert">{t('map.searchMiss')}</p>}
+        {locateError && <p className="map-search-error" role="alert">{t(locateError)}</p>}
       </div>
 
-      {searchMissed && <p className="map-search-error" role="alert">{t('map.searchMiss')}</p>}
-      {locateError && <p className="map-search-error" role="alert">{t(locateError)}</p>}
-
+      {/* Two groups: one column on a wide screen; on a phone the zoom pair
+          stands under the map's level and the other two stay at the map's
+          foot. Zooming must not need a pinch (WCAG 2.5.1), so the pair
+          shows on every screen. */}
       <nav className="map-controls" aria-label={t('map.controlsAria')}>
-        <button type="button" disabled={!canZoomIn} onClick={() => mapRef.current?.zoomIn(0.5)} aria-label={t('map.zoomIn')}><ZoomInIcon size={iconSize.md} /></button>
-        <button type="button" disabled={!canZoomOut} onClick={() => mapRef.current?.zoomOut(0.5)} aria-label={t('map.zoomOut')}><ZoomOutIcon size={iconSize.md} /></button>
-        <button type="button" onClick={resetMap} aria-label={t('map.resetView')}><ResetViewIcon size={iconSize.md} /></button>
-        <button type="button" onClick={locateMe} disabled={locating} aria-busy={locating} aria-label={t('map.locate')}>
-          {locating ? <SpinnerIcon size={iconSize.md} className="locate-spinner" /> : <LocateIcon size={iconSize.md} />}
-        </button>
+        <div className="map-controls__group map-controls__group--zoom">
+          <button type="button" disabled={!canZoomIn} onClick={() => mapRef.current?.zoomIn(0.5)} aria-label={t('map.zoomIn')}><ZoomInIcon size={iconSize.md} /></button>
+          <button type="button" disabled={!canZoomOut} onClick={() => mapRef.current?.zoomOut(0.5)} aria-label={t('map.zoomOut')}><ZoomOutIcon size={iconSize.md} /></button>
+        </div>
+        <div className="map-controls__group map-controls__group--view">
+          <button type="button" onClick={resetMap} aria-label={t('map.resetView')}><ResetViewIcon size={iconSize.md} /></button>
+          <button type="button" onClick={locateMe} disabled={locating} aria-busy={locating} aria-label={t('map.locate')}>
+            {locating ? <SpinnerIcon size={iconSize.md} className="locate-spinner" /> : <LocateIcon size={iconSize.md} />}
+          </button>
+        </div>
       </nav>
+
+      {/* The view moves by a press as well as by a drag (WCAG 2.5.7): four
+          buttons laid out as the directions they move it in. */}
+      <div className="map-pan" role="group" aria-label={t('mapPan.groupAria')}>
+        <button type="button" className="map-pan__up" onClick={() => panMap(0, -1)} aria-label={t('mapPan.up')}><PanUpIcon size={iconSize.sm} /></button>
+        <button type="button" className="map-pan__left" onClick={() => panMap(-1, 0)} aria-label={t('mapPan.left')}><PanLeftIcon size={iconSize.sm} /></button>
+        <button type="button" className="map-pan__right" onClick={() => panMap(1, 0)} aria-label={t('mapPan.right')}><PanRightIcon size={iconSize.sm} /></button>
+        <button type="button" className="map-pan__down" onClick={() => panMap(0, 1)} aria-label={t('mapPan.down')}><PanDownIcon size={iconSize.sm} /></button>
+      </div>
 
       <div className="map-legend" role="group" aria-label={t('map.legendAria')}>
         <span><CottageIcon size={iconSize.md} weight="fill" /> {t('map.legendCottage')}</span>

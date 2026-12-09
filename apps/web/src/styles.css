@@ -494,6 +494,8 @@ h2 {
 .map-level,
 .map-search,
 .map-controls,
+.map-controls__group,
+.map-pan::before,
 .map-legend,
 .map-tip,
 .map-search-error {
@@ -560,12 +562,15 @@ h2 {
   font-weight: 700;
 }
 
+/* A message of the search or of the locate button is the bar's own, and
+   stands under the search. On a wide screen the search is the bar's one
+   row, of a set height: the message hangs ten pixels under it, at the
+   bar's right edge. */
 .map-search-error {
   position: absolute;
-  z-index: 650;
-  top: 84px;
-  right: 20px;
-  width: min(390px, calc(100% - 40px));
+  top: 66px;
+  right: 0;
+  width: min(390px, 100%);
   padding: 9px 13px;
   border-color: #d9957d;
   border-radius: var(--radius-small);
@@ -595,11 +600,18 @@ h2 {
   cursor: pointer;
 }
 
-.map-controls button:last-child {
+/* The two groups of the controls are one column here: their buttons are
+   laid out by the column itself. */
+.map-controls__group {
+  display: contents;
+}
+
+.map-controls__group:last-child button:last-child {
   border-bottom: 0;
 }
 
-.map-controls button:hover {
+.map-controls button:hover,
+.map-pan button:hover::before {
   background: rgb(225 184 99 / 0.12);
 }
 
@@ -612,6 +624,121 @@ h2 {
    ring included: theirs is drawn inside. */
 .map-controls button:focus-visible {
   outline-offset: -5px;
+}
+
+/* The pan pad: the column's rounded square turned on its corner, so that
+   its four buttons stand where they move the view, with the column's
+   hairlines between them. It has the map's lower left corner to itself,
+   above the map's credit.
+
+   Nothing that is measured is turned. The pad's box is the upright square
+   around the plate, and each button is an upright 24px square in the
+   middle of its quarter. What is turned is drawn: the plate (::before),
+   the hairlines (::after) and each button's quarter (button::before). A
+   quarter belongs to its button, so the whole of it takes the press, and
+   a tool that measures a target by its box finds four that do not
+   overlap. */
+.map-pan {
+  /* A quarter's side: the least that holds an upright 24px square. */
+  --pan-cell: 34px;
+  /* The plate: two quarters, the hairline between them, the border. */
+  --pan-side: calc(var(--pan-cell) * 2 + 3px);
+  /* The plate from tip to tip, and what the rounding takes off a tip. */
+  --pan-span: calc(var(--pan-side) * 1.4142);
+  --pan-tip: calc(var(--radius-small) * 0.4142);
+  /* From the pad's centre to a quarter's. */
+  --pan-step: calc((var(--pan-cell) + 1px) * 0.7071);
+  position: absolute;
+  z-index: 600;
+  bottom: calc(38px - var(--pan-tip));
+  left: calc(20px - var(--pan-tip));
+  width: var(--pan-span);
+  height: var(--pan-span);
+  /* The box's corners, outside the plate, stay the map's. */
+  pointer-events: none;
+}
+
+.map-pan::before,
+.map-pan::after,
+.map-pan button::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  content: '';
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.map-pan::before {
+  width: var(--pan-side);
+  height: var(--pan-side);
+  border-radius: var(--radius-small);
+  /* The chrome's shadow falls straight down and its highlight lies along
+     the upper edges, as on the boxes that are not turned. */
+  box-shadow: 6.4px 6.4px 22px rgb(22 15 9 / 0.25), inset 0.7px 0.7px rgb(245 215 145 / 0.09);
+}
+
+/* The hairlines: one across the plate, and one down it in two halves, so
+   that the crossing is no brighter than the lines. */
+.map-pan::after {
+  width: calc(var(--pan-cell) * 2 + 1px);
+  height: calc(var(--pan-cell) * 2 + 1px);
+  background:
+    linear-gradient(rgb(225 184 99 / 0.25), rgb(225 184 99 / 0.25)) center / 100% 1px no-repeat,
+    linear-gradient(rgb(225 184 99 / 0.25), rgb(225 184 99 / 0.25)) top / 1px var(--pan-cell) no-repeat,
+    linear-gradient(rgb(225 184 99 / 0.25), rgb(225 184 99 / 0.25)) bottom / 1px var(--pan-cell) no-repeat;
+}
+
+.map-pan button {
+  position: absolute;
+  top: calc(50% - 12px);
+  left: calc(50% - 12px);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--map-chrome-icon);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.map-pan .map-pan__up { margin-top: calc(var(--pan-step) * -1); }
+.map-pan .map-pan__right { margin-left: var(--pan-step); }
+.map-pan .map-pan__left { margin-left: calc(var(--pan-step) * -1); }
+.map-pan .map-pan__down { margin-top: var(--pan-step); }
+
+/* A quarter is rounded where it is the plate's corner. */
+.map-pan button::before {
+  width: var(--pan-cell);
+  height: var(--pan-cell);
+  transition: background-color 180ms ease;
+}
+
+.map-pan .map-pan__up::before { border-top-left-radius: calc(var(--radius-small) - 1px); }
+.map-pan .map-pan__right::before { border-top-right-radius: calc(var(--radius-small) - 1px); }
+.map-pan .map-pan__left::before { border-bottom-left-radius: calc(var(--radius-small) - 1px); }
+.map-pan .map-pan__down::before { border-bottom-right-radius: calc(var(--radius-small) - 1px); }
+
+/* The arrow stands over its quarter's tint. */
+.map-pan svg {
+  position: relative;
+  transition: transform 180ms ease;
+}
+
+/* The ring runs inside the quarter, as it runs inside the column's
+   buttons, not around the small upright square. */
+.map-pan button:focus-visible {
+  outline: 0;
+}
+
+.map-pan button:focus-visible::before {
+  outline: 3px solid var(--accent-strong);
+  outline-offset: -5px;
+  border-radius: 9px;
 }
 
 /* A locate request in flight is "working", not "unavailable" — keep the
@@ -936,6 +1063,16 @@ h2 {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* The Chronicle's button floats over the page's bottom right corner. On a
+   window narrower than the footer's column and the button together, the
+   footer's last link stood under it: there the footer keeps clear of the
+   button (56px wide, 18px from the edge). */
+@media (min-width: 961px) {
+  .site-shell:has(.treasury-toggle) .site-footer {
+    padding-right: max(90px, calc((100vw - 1240px) / 2));
+  }
+}
+
 /* Modal primitives live in ui/ui.css; only the page-specific cards are here. */
 
 .treasury-modal {
@@ -1203,6 +1340,11 @@ h2 {
 }
 
 .custom-audio audio { display: none; }
+/* In place of the player when there is no recording to play, and under it
+   when the recording is the Polish one on a page in another language. */
+.audio-unavailable,
+.audio-note { margin: 10px 0 0; color: var(--ink-soft); font-size: .86rem; }
+.audio-note { margin-top: 8px; }
 .audio-play,
 .audio-mute {
   display: grid;
@@ -1297,6 +1439,17 @@ h2 {
     width: min(390px, 100%);
   }
 
+  /* The search has a row of its own here, as low as the map's label is
+     tall: the message takes the next row, in the search's column, so it
+     follows the search down. The bar's gap less two pixels: ten under
+     the search, as on a wide screen. */
+  .map-search-error {
+    position: static;
+    grid-column: 2;
+    width: auto;
+    margin: -2px 0 0;
+  }
+
   .map-controls {
     top: 154px;
   }
@@ -1354,6 +1507,7 @@ h2 {
   /* The open sheet lies over the map's lower controls: hidden along with
      what covers them, they no longer take a focus that nobody could see. */
   .map-explorer.has-selection .map-controls,
+  .map-explorer.has-selection .map-pan,
   .map-explorer.has-selection .map-touch-exit {
     visibility: hidden;
   }
@@ -1374,17 +1528,6 @@ h2 {
   .map-search {
     width: 100%;
     min-height: 48px;
-  }
-
-  .map-search-error {
-    top: 116px;
-    right: 10px;
-    width: calc(100% - 20px);
-  }
-
-  .map-controls {
-    top: 126px;
-    left: 10px;
   }
 
   .map-controls button {
@@ -1494,6 +1637,8 @@ h2 {
   .map-level,
   .map-search,
   .map-controls,
+  .map-controls__group,
+  .map-pan::before,
   .map-legend,
   .map-tip,
   .modal-backdrop {
@@ -1779,7 +1924,7 @@ h2 {
   height: min(72dvh, 660px);
   object-fit: cover;
 }
-.gallery-lightbox figcaption {
+.gallery-lightbox__bar {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1789,7 +1934,7 @@ h2 {
   color: var(--ink-soft);
   font-size: .9rem;
 }
-.gallery-lightbox figcaption span { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
+.gallery-lightbox__bar span { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
 /* Pin the close button over the photo's top-right corner on every viewport —
    the mobile sticky/float variant assumes a text column, not a grid of one
    image. */
@@ -2021,6 +2166,7 @@ h2 {
      keyboard's focus either. */
   .map-explorer.is-touch-locked .map-topbar,
   .map-explorer.is-touch-locked .map-controls,
+  .map-explorer.is-touch-locked .map-pan,
   .map-explorer.is-touch-locked .map-legend,
   .map-explorer.is-touch-locked .map-tip {
     visibility: hidden;
@@ -2030,27 +2176,61 @@ h2 {
 
   .map-topbar,
   .map-controls,
+  .map-pan,
   .map-legend,
   .map-tip { transition: opacity 160ms ease, visibility 160ms; }
 
-  /* Only reset + locate are visible here (the zoom pair is hidden), laid out
-     as a row so the controls stay below the map tip instead of piercing it. */
+  /* On a phone the controls are two boxes: the zoom pair under the map's
+     level, the reset and the locate in a row at the map's foot, below the
+     map tip. The nav itself is no box here; its groups are placed against
+     the map. */
   .map-controls {
-    top: auto;
-    bottom: 14px;
-    left: 10px;
-    grid-auto-flow: column;
+    position: static;
+    display: block;
+    overflow: visible;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
   }
 
-  .map-controls button:nth-child(1),
-  .map-controls button:nth-child(2) { display: none; }
+  .map-controls__group {
+    position: absolute;
+    z-index: 600;
+    left: 10px;
+    display: grid;
+    overflow: hidden;
+    border-radius: var(--radius-small);
+  }
 
-  .map-controls button {
+  /* Both groups are rows here: the zoom pair lies over the pan pad as the
+     column's buttons lie over each other on wider screens. */
+  .map-controls__group { grid-auto-flow: column; }
+  .map-controls__group--zoom { top: 157px; }
+  .map-controls__group--view { bottom: 14px; }
+
+  .map-controls__group button {
     border-bottom: 0;
     border-right: 1px solid rgb(225 184 99 / 0.25);
   }
 
-  .map-controls button:last-child { border-right: 0; }
+  .map-controls__group button:last-child { border-right: 0; }
+
+  /* The pan pad stands under the zoom pair, on its axis: the lower left
+     corner is the other row's. */
+  .map-pan {
+    top: calc(210px - var(--pan-tip));
+    bottom: auto;
+    left: calc(10px + (88px - var(--pan-span)) / 2);
+  }
+
+  /* A message stands under the search, beside the zoom pair and the pad,
+     not over them: as far under the search as the zoom pair is where the
+     map's label takes two lines. */
+  .map-search-error {
+    grid-column: 1 / -1;
+    margin: 3px 0 0 98px;
+  }
 
   /* Clear the horizontal controls row in the same corner. */
   .leaflet-control-attribution { margin-left: 106px !important; }
@@ -2108,6 +2288,16 @@ h2 {
   .atlas-mobile-actions svg { color: var(--accent-strong); }
   .atlas-mobile-actions strong { display: grid; min-width: 19px; height: 19px; place-items: center; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: .67rem; }
   .treasury-toggle { display: none; }
+  /* The story opens as a sheet over the whole screen, and the news of a
+     reward stood over its player while it showed (WCAG 2.4.11). Here it
+     stands at the top, over the story's photo, clear of the close button. */
+  .achievement-toast {
+    top: max(22px, env(safe-area-inset-top));
+    right: auto;
+    bottom: auto;
+    left: 18px;
+    max-width: calc(100vw - 96px);
+  }
 
   .modal-backdrop { align-items: end; padding: 10px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
   .modal-card { width: 100%; max-height: calc(100dvh - 20px); border-radius: 20px 20px 12px 12px; }
@@ -2160,6 +2350,7 @@ h2 {
 .quest-kronika,
 .map-search button,
 .map-controls button,
+.map-pan button,
 .treasury-toggle {
   transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease,
     box-shadow 180ms ease, filter 180ms ease, opacity 180ms ease, transform 180ms ease;
@@ -2234,6 +2425,11 @@ h2 {
     transform: scale(1.06);
   }
 
+  /* On the pad the tint keeps to its quarter and the arrow alone grows. */
+  .map-pan button:hover { color: #ffe09a; }
+  .map-pan button:hover::before { background: rgb(225 184 99 / .2); }
+  .map-pan button:hover svg { transform: scale(1.06); }
+
     .treasury-toggle:hover {
     filter: brightness(1.08);
     box-shadow: 0 16px 34px rgb(5 16 12 / .52), 0 0 0 5px rgb(210 166 77 / .13);
@@ -2248,6 +2444,7 @@ h2 {
 .map-search button:active,
 .map-controls button:active:not(:disabled),
 .treasury-toggle:active { transform: translateY(1px) scale(.98); }
+.map-pan button:active svg { transform: scale(.92); }
 
 /* On a narrow phone the button that ends the map's control stands over the
    map's credit, in the same row at the foot of the map (the credit starts

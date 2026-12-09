@@ -29,27 +29,42 @@ export function SiteHeader({ page, items }: SiteHeaderProps) {
      the button would walk past the items into the page: opening sends the
      focus to the first item instead. The menu closes the way the language
      list does: on Escape, which returns the focus to the button, and when
-     the focus or a press lands outside it, so an open menu never covers what
-     is being used underneath. */
+     the focus lands outside it or a press outside it is let go (the release,
+     not the press: WCAG 2.5.2), so an open menu never covers what is being
+     used underneath. */
   useEffect(() => {
     if (!open) return
     const outside = (target: EventTarget | null) =>
       !(target instanceof Node && (navRef.current?.contains(target) || toggleRef.current?.contains(target)))
-    const closeOnOutside = (event: Event) => {
-      if (outside(event.target)) setOpen(false)
+    let pressed: 'inside' | 'outside' | null = null
+    const notePress = (event: PointerEvent) => { pressed = outside(event.target) ? 'outside' : 'inside' }
+    const closeOnOutsideRelease = (event: PointerEvent) => {
+      const closes = pressed === 'outside' && outside(event.target)
+      pressed = null
+      if (closes) setOpen(false)
+    }
+    /* The focus that a press moves belongs to that press: its release
+       decides. */
+    const closeOnFocusOutside = (event: FocusEvent) => {
+      if (!pressed && outside(event.target)) setOpen(false)
     }
     const closeOnEscape = (event: KeyboardEvent) => {
+      pressed = null
       if (event.key !== 'Escape') return
       setOpen(false)
       toggleRef.current?.focus()
     }
-    document.addEventListener('pointerdown', closeOnOutside)
-    document.addEventListener('focusin', closeOnOutside)
+    document.addEventListener('pointerdown', notePress)
+    document.addEventListener('pointerup', closeOnOutsideRelease)
+    document.addEventListener('pointercancel', closeOnOutsideRelease)
+    document.addEventListener('focusin', closeOnFocusOutside)
     document.addEventListener('keydown', closeOnEscape)
     navRef.current?.querySelector<HTMLElement>('a, button')?.focus()
     return () => {
-      document.removeEventListener('pointerdown', closeOnOutside)
-      document.removeEventListener('focusin', closeOnOutside)
+      document.removeEventListener('pointerdown', notePress)
+      document.removeEventListener('pointerup', closeOnOutsideRelease)
+      document.removeEventListener('pointercancel', closeOnOutsideRelease)
+      document.removeEventListener('focusin', closeOnFocusOutside)
       document.removeEventListener('keydown', closeOnEscape)
     }
   }, [open])

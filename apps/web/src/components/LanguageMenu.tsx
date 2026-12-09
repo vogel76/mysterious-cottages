@@ -18,28 +18,43 @@ export function LanguageMenu() {
 
   useEffect(() => {
     if (!open) return
-    const closeOnOutsidePress = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    const outside = (target: EventTarget | null) => !(target instanceof Node && rootRef.current?.contains(target))
+    /* A press outside closes the list once it is let go, not as it lands
+       (WCAG 2.5.2): the press and its release must both be outside, so one
+       dragged out of the list does not close it. A press the browser takes
+       over for a scroll ends the same way. */
+    let pressed: 'inside' | 'outside' | null = null
+    const notePress = (event: PointerEvent) => { pressed = outside(event.target) ? 'outside' : 'inside' }
+    const closeOnOutsideRelease = (event: PointerEvent) => {
+      const closes = pressed === 'outside' && outside(event.target)
+      pressed = null
+      if (closes) setOpen(false)
     }
     /* Tab-out closes via focusin on the document — never via blur with
        relatedTarget: Safari does not focus buttons on click, so there a
        blur-based close fires mid-click with relatedTarget=null and unmounts
-       the option before its click event, swallowing the selection. */
+       the option before its click event, swallowing the selection. The
+       focus that a press moves belongs to that press: its release decides. */
     const closeOnFocusOutside = (event: FocusEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+      if (!pressed && outside(event.target)) setOpen(false)
     }
     const closeOnEscape = (event: KeyboardEvent) => {
+      pressed = null
       if (event.key !== 'Escape') return
       setOpen(false)
       triggerRef.current?.focus()
     }
-    document.addEventListener('pointerdown', closeOnOutsidePress)
+    document.addEventListener('pointerdown', notePress)
+    document.addEventListener('pointerup', closeOnOutsideRelease)
+    document.addEventListener('pointercancel', closeOnOutsideRelease)
     document.addEventListener('focusin', closeOnFocusOutside)
     document.addEventListener('keydown', closeOnEscape)
     // Focus lands on the current language, so arrows/Enter work right away.
     listRef.current?.querySelector<HTMLButtonElement>('[aria-current]')?.focus()
     return () => {
-      document.removeEventListener('pointerdown', closeOnOutsidePress)
+      document.removeEventListener('pointerdown', notePress)
+      document.removeEventListener('pointerup', closeOnOutsideRelease)
+      document.removeEventListener('pointercancel', closeOnOutsideRelease)
       document.removeEventListener('focusin', closeOnFocusOutside)
       document.removeEventListener('keydown', closeOnEscape)
     }
@@ -63,7 +78,6 @@ export function LanguageMenu() {
         ref={triggerRef}
         type="button"
         className="language-menu-trigger"
-        aria-haspopup="true"
         aria-expanded={open}
         aria-label={t('header.languageButton', { name: active.nativeName, code: active.code.toUpperCase() })}
         onClick={() => setOpen((value) => !value)}

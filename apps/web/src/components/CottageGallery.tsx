@@ -43,14 +43,15 @@ export function CottageGallery({ images }: { images: Array<{ full: string; thumb
 
       {open && (
         <Modal
-          as="figure"
+          as="div"
           className="gallery-lightbox"
           label={t('gallery.lightboxAria', { index: viewed + 1, count: images.length })}
           closeLabel={t('gallery.closeAria')}
           onClose={() => setViewed(null)}
         >
-          <img src={images[viewed].full} alt={t('gallery.photoAlt')} decoding="async" />
-          <figcaption>
+          {/* The photos share one description, so each also says which it is. */}
+          <img src={images[viewed].full} alt={t('gallery.photoAltNumbered', { index: viewed + 1, count: images.length, description: t('gallery.photoAlt') })} decoding="async" />
+          <div className="gallery-lightbox__bar">
             <IconButton label={t('gallery.previous')} onClick={() => step(-1)}>
               <PreviousIcon size={iconSize.md} />
             </IconButton>
@@ -59,7 +60,7 @@ export function CottageGallery({ images }: { images: Array<{ full: string; thumb
             <IconButton label={t('gallery.next')} onClick={() => step(1)}>
               <NextIcon size={iconSize.md} />
             </IconButton>
-          </figcaption>
+          </div>
         </Modal>
       )}
     </>

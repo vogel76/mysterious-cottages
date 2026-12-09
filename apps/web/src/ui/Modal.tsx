@@ -23,8 +23,8 @@ type ModalProps = {
   /* A card opened on top of another modal. */
   stacked?: boolean
   /* Semantic element of the card: one that may carry the dialog role
-     (an article may not). */
-  as?: 'section' | 'figure' | 'div'
+     (an article may not, nor a figure that holds a figcaption). */
+  as?: 'section' | 'div'
   /* What takes the focus on open; the close control by default, a field
      for a dialog that exists to be typed into. */
   initialFocus?: RefObject<HTMLElement | null>

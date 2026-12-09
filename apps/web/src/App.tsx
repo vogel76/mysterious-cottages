@@ -415,7 +415,9 @@ function App() {
                     pattern="[0-9]*"
                     maxLength={index === 0 ? 4 : 1}
                     enterKeyHint={index === 3 ? 'done' : 'next'}
-                    aria-label={t('quest.digitAria', { index: index + 1 })}
+                    /* The visible label points at the first field, so that
+                       field's name opens with the label's words (WCAG 2.5.3). */
+                    aria-label={`${index === 0 ? `${t('quest.codeLabel')}: ` : ''}${t('quest.digitAria', { index: index + 1 })}`}
                     aria-invalid={codeState === 'error'}
                     required
                   />
@@ -568,7 +570,11 @@ function App() {
       {achievement && <div className="achievement-toast" role="status"><ChronicleIcon size={iconSize.md} weight="fill" />{achievement}</div>}
 
       {treasuryOpen && (
-        <Modal className="treasury-modal" labelledBy="treasury-title" closeLabel={t('treasury.closeAria')} onClose={() => setTreasuryOpen(false)}>
+        <Modal className="treasury-modal" labelledBy="treasury-name treasury-title" closeLabel={t('treasury.closeAria')} onClose={() => setTreasuryOpen(false)}>
+          {/* The buttons that open and close this dialog call it the
+              Chronicle, and its heading comes from the editor: its name
+              carries both, the first unseen. */}
+          <span id="treasury-name" hidden>{t('quest.chronicle')}</span>
           <ChronicleIcon className="modal-emblem" size={iconSize.emblem} weight="duotone" />
           <h2 id="treasury-title" lang={foreign(rewards)}>{rewards.treasury.title}</h2>
           {rewards.treasury.intro
@@ -629,7 +635,7 @@ function App() {
             {story.virtue && <p className="story-virtue">{t('story.virtuePrefix')} <strong lang={foreign(story)}>{story.virtue}</strong></p>}
             <div className="audio-card">
               <StoryAudioIcon size={iconSize.xl} weight="duotone" />
-              <div><strong>{t('story.listen')}</strong><AudioPlayer {...storyAudio(story.slug, language)} title={story.title} /></div>
+              <div><strong>{t('story.listen')}</strong><AudioPlayer {...storyAudio(story.slug, language)} fallbackNote={t('player.fallbackLanguage')} title={story.title} /></div>
             </div>
             <div className="markdown" lang={foreign(story)} dangerouslySetInnerHTML={{ __html: marked.parse(story.storyMarkdown) as string }} />
           </div>

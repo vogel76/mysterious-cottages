@@ -164,6 +164,12 @@ export const WEB_ICON_ROLES = [
   /* The report copied to the clipboard (apps/web/src/DiagnosticsApp.tsx);
      the app hands its report to the mail composer and the share sheet. */
   'CopyIcon',
+  /* The buttons that move the map's view, for a pointer that cannot drag
+     (apps/web/src/components/MapExplorer.tsx); the app's map is native. */
+  'PanUpIcon',
+  'PanDownIcon',
+  'PanLeftIcon',
+  'PanRightIcon',
 ] as const
 
 export type SharedIconRole = (typeof SHARED_ICON_ROLES)[number]

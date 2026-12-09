@@ -30,6 +30,7 @@ import {
   CaretDown,
   CaretLeft,
   CaretRight,
+  CaretUp,
   Check,
   CheckCircle,
   CircleNotch,
@@ -142,8 +143,12 @@ export const AppIcon = DeviceMobile
 export const GooglePlayIcon = GooglePlayLogo
 export const AppStoreIcon = AppStoreLogo
 
-/* ---------- Site-only roles (the report on the clipboard) ---------- */
+/* ---------- Site-only roles (the report on the clipboard, the map's pan buttons) ---------- */
 export const CopyIcon = Copy
+export const PanUpIcon = CaretUp
+export const PanDownIcon = CaretDown
+export const PanLeftIcon = CaretLeft
+export const PanRightIcon = CaretRight
 
 /* The vocabulary as one object, checked against the shared roles: a
    missing role is a compile error. */
@@ -156,5 +161,5 @@ export const ICON_VOCABULARY = {
   ProfileIcon, SignOutIcon,
   InstagramIcon, FacebookIcon,
   AppIcon, GooglePlayIcon, AppStoreIcon,
-  CopyIcon,
+  CopyIcon, PanUpIcon, PanDownIcon, PanLeftIcon, PanRightIcon,
 } satisfies Record<SharedIconRole | WebIconRole, Icon>

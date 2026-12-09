@@ -146,12 +146,27 @@ export const webPl = {
     doneBody: 'Dziękujemy za wspólną wyprawę. Odkrycia zapisane w tej przeglądarce zostały na miejscu.',
     backToGame: 'Wróć do gry',
   },
+  /* The story's player, where the recording is missing or stands in for one
+     in the page's language. */
+  player: {
+    unavailable: 'Nagranie jest teraz niedostępne.',
+    fallbackLanguage: 'Nagranie jest po polsku.',
+  },
+  /* The map's buttons that move the view: a way to pan without dragging. */
+  mapPan: {
+    groupAria: 'Przesuwanie mapy',
+    up: 'Przesuń widok mapy w górę',
+    down: 'Przesuń widok mapy w dół',
+    left: 'Przesuń widok mapy w lewo',
+    right: 'Przesuń widok mapy w prawo',
+  },
   gallery: {
     listAria: 'Galeria zdjęć Chatynek',
     openPhoto: 'Powiększ zdjęcie {{index}} z {{count}}: {{description}}',
     lightboxAria: 'Zdjęcie {{index}} z {{count}}',
     closeAria: 'Zamknij podgląd',
     photoAlt: 'Baśniowa chatynka Elfów ukryta w lesie',
+    photoAltNumbered: '{{description}}, zdjęcie {{index}} z {{count}}',
     previous: 'Poprzednie zdjęcie',
     next: 'Następne zdjęcie',
   },
