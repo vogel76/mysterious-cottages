@@ -718,7 +718,10 @@ h2 {
 
 .cottage-region {
   margin-bottom: 9px;
-  color: var(--map-panel-muted);
+  /* A shade under --map-panel-muted (#76572f): on the panel's gradient the
+     token gives this 12 px label 4.3-4.5:1, the lower the panel the less
+     (WCAG 1.4.3 asks for 4.5:1); this gives 4.6:1 on the lowest panel. */
+  color: #70522c;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;

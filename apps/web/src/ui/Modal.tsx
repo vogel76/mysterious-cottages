@@ -34,6 +34,10 @@ type ModalProps = {
 export function Modal({ onClose, closeLabel, labelledBy, label, describedBy, className, stacked, as: Card = 'section', initialFocus, children }: ModalProps) {
   const closeRef = useRef<HTMLButtonElement>(null)
   const layerRef = useRef<HTMLDivElement>(null)
+  /* A press on the backdrop closes the dialog only once it is let go there:
+     moving off before the release calls it off, and a press that began in
+     the card (a text selection dragged out) never closes it. */
+  const pressedBackdrop = useRef(false)
   useModalLayer(onClose, initialFocus ?? closeRef, layerRef)
 
   return createPortal(
@@ -41,7 +45,17 @@ export function Modal({ onClose, closeLabel, labelledBy, label, describedBy, cla
       ref={layerRef}
       className={cx('modal-backdrop', stacked && 'is-stacked')}
       role="presentation"
-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+      onMouseDown={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget
+      }}
+      onMouseUp={(event) => {
+        if (event.target !== event.currentTarget) pressedBackdrop.current = false
+      }}
+      onClick={(event) => {
+        const closes = pressedBackdrop.current && event.target === event.currentTarget
+        pressedBackdrop.current = false
+        if (closes) onClose()
+      }}
     >
       <Card className={cx('modal-card', className)} role="dialog" aria-modal="true" aria-labelledby={labelledBy} aria-label={label} aria-describedby={describedBy}>
         <IconButton ref={closeRef} className="modal-close" label={closeLabel} onClick={onClose}>
