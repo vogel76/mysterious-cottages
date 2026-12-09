@@ -19,6 +19,19 @@
 .rank-hello {
   margin: 0;
   color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+/* A label wider than the screen takes a second line; it was cut off at
+   the edge of a narrow phone. */
+.rank-account .button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+.rank-account .button svg {
+  flex: none;
 }
 
 .rank-hello strong {

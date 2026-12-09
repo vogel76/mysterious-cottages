@@ -8,6 +8,7 @@ import type { RewardLevel, RewardsConfig } from './types'
    The ids match the seeded config, so badges already earned and stored by id
    keep matching whichever source is in effect. */
 const FALLBACK: RewardsConfig = {
+  language: 'pl',
   treasury: {
     title: 'Twoja Kronika',
     intro: 'Tu zbierają się pieczęcie i odznaki zdobyte podczas wyprawy.',

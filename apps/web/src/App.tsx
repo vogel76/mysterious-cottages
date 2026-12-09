@@ -61,6 +61,9 @@ function App() {
   const [rewardDetail, setRewardDetail] = useState<RewardLevel | null>(null)
   const [rewards, setRewards] = useState<RewardsConfig>(fallbackRewards)
   const [achievement, setAchievement] = useState('')
+  /* The same news for the story dialog, which opens with it: the toast
+     stands on the page the dialog hides from a screen reader. */
+  const [storyReward, setStoryReward] = useState('')
   const codeInputRefs = useRef<Array<HTMLInputElement | null>>([])
 
   /* The store of the visitor's own device leads the invitation to install
@@ -69,6 +72,10 @@ function App() {
   const stores = ownStore ? [ownStore, ...STORES.filter((store) => store !== ownStore)] : STORES
 
   const codeMessage = codeMessageKey ? t(codeMessageKey) : ''
+  /* The `lang` of a text the content client had to give in another language
+     than the page's (a Polish original standing in for a translation that
+     is not written yet); nothing when it is in the page's own. */
+  const foreign = (source: { language?: string } | null) => (source?.language && source.language !== language ? source.language : undefined)
   const foundSlugs = useMemo(() => new Set(Object.keys(stored.found)), [stored.found])
   const foundCount = foundSlugs.size
   const progressPercent = cottages.length ? Math.round((foundCount / cottages.length) * 100) : 0
@@ -277,6 +284,7 @@ function App() {
       setCodeMessageKey(result.isNew ? 'code.unlocked' : 'code.alreadyFound')
       setCodeDigits([...EMPTY_PIN])
       setStoryPreviouslyFound(!result.isNew)
+      setStoryReward('')
       setStory(cottage)
 
       if (result.isNew) {
@@ -292,6 +300,7 @@ function App() {
       if (result.newlyEarned.length) {
         const latest = rewards.levels.find((level) => level.id === result.newlyEarned.at(-1))
         setAchievement(latest ? t('achievement.newReward', { name: latest.name }) : '')
+        setStoryReward(latest ? t('achievement.newReward', { name: latest.name }) : '')
         window.setTimeout(() => setAchievement(''), 5000)
       }
     } catch {
@@ -300,8 +309,18 @@ function App() {
     }
   }
 
+  /* The view scrolls to the section and the focus goes with it, to the
+     section's heading: the next Tab then walks the section, not the rest of
+     the header the button stood in, and a screen reader says where the
+     button led. Without the browser's own jump, which would cut the smooth
+     scroll short. */
   function navigateTo(id: string) {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+    const section = document.getElementById(id)
+    if (!section) return
+    section.scrollIntoView({ behavior: 'smooth' })
+    const heading = section.querySelector<HTMLElement>('h2') ?? section
+    if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1
+    heading.focus({ preventScroll: true })
   }
 
   /* The code section opens as the dialog; the others are scrolled to. */
@@ -309,6 +328,9 @@ function App() {
 
   return (
     <SitePage page="home" onSection={openSection}>
+        {/* The page's own heading: every section below starts at h2, and
+            the name the eye reads in the header is a link, not a heading. */}
+        <h1 className="sr-only">Chatynkowo</h1>
         {/* The first thing under the header: the app exists and where to get
             it. A phone or tablet is shown its own store: the mark, one line
             and one button. A computer is told of both stores and gets a
@@ -320,11 +342,11 @@ function App() {
           <div className="app-ribbon-actions">
             <button type="button" className="app-ribbon-more" onClick={() => navigateTo('aplikacja')}>{t('app.ribbonMore')}</button>
             {ownStore ? (
-              <StoreLink store={ownStore} className="app-ribbon-download">
+              <StoreLink store={ownStore} className="app-ribbon-download" label={t('app.ribbonDownload')}>
                 {t('app.ribbonDownload')} <ForwardIcon size={iconSize.sm} />
               </StoreLink>
             ) : stores.map((store) => (
-              <StoreLink key={store.id} store={store} className="app-ribbon-download">
+              <StoreLink key={store.id} store={store} className="app-ribbon-download" label={store.name}>
                 <store.Icon size={iconSize.sm} weight="fill" /> {store.name}
               </StoreLink>
             ))}
@@ -354,7 +376,7 @@ function App() {
             )}
           </div>
 
-          <aside className="quest-panel" aria-label={t('quest.panelAria')}>
+          <section className="quest-panel" aria-label={t('quest.panelAria')}>
             <div className="quest-panel-head">
               <span>{t('quest.stage', { stage: foundCount + 1 })}</span>
               <strong>{foundCount ? t('quest.taskNext') : t('quest.taskFirst')}</strong>
@@ -365,7 +387,7 @@ function App() {
                 <i aria-hidden="true"><b style={{ width: `${progressPercent}%` }} /></i>
               </button>
             </div>
-            <div className="discovery-gate" id="kod" aria-labelledby="gate-title">
+            <section className="discovery-gate" id="kod" aria-labelledby="gate-title">
             <div className="gate-seal" aria-hidden="true"><SealIcon size={iconSize.xl} weight="duotone" /></div>
             <p className="gate-kicker">{t('quest.gateKicker')}</p>
             <h2 id="gate-title">{t('quest.gateTitle')}</h2>
@@ -376,7 +398,7 @@ function App() {
                 className="pin-input"
                 role="group"
                 aria-labelledby="code-label"
-                aria-describedby={codeMessage ? 'code-result' : undefined}
+                aria-describedby={codeMessage ? 'code-hint code-result' : 'code-hint'}
               >
                 {codeDigits.map((digit, index) => (
                   <input
@@ -402,17 +424,23 @@ function App() {
               <Button variant="primary" type="submit" disabled={codeState === 'checking'} aria-busy={codeState === 'checking'}>
                 {codeState === 'checking' ? t('quest.checking') : t('quest.submit')} <ForwardIcon size={iconSize.md} />
               </Button>
-              {codeMessage && <p id="code-result" className={`code-result ${codeState}`} role="status">{codeMessage}</p>}
+              {codeMessage && <p id="code-result" className={`code-result ${codeState}`}>{codeMessage}</p>}
+              {/* Said before the first digit: each field passes the focus on
+                  by itself. And the result of the check, in a region that is
+                  on the page before its text changes, so that every result
+                  is announced. */}
+              <p id="code-hint" className="sr-only">{t('quest.codeHint')}</p>
+              <p className="sr-only" role="status">{codeMessage}</p>
             </form>
-            </div>
+            </section>
             <button className="quest-kronika" type="button" onClick={() => setTreasuryOpen(true)}>
               <ChronicleIcon size={iconSize.lg} weight="duotone" /><span><strong>{t('quest.chronicleOpen')}</strong>{t('quest.chronicleOpenSub')}</span><ForwardIcon size={iconSize.md} />
             </button>
-            <div className="quest-notes" aria-label={t('quest.notesAria')}>
+            <div className="quest-notes" role="group" aria-label={t('quest.notesAria')}>
               <p><TrailIcon size={iconSize.md} /> <span><strong>{t('quest.note1Title')}</strong>{t('quest.note1Body')}</span></p>
               <p><ShieldIcon size={iconSize.md} weight="duotone" /> <span><strong>{t('quest.note2Title')}</strong>{t('quest.note2Body')}</span></p>
             </div>
-          </aside>
+          </section>
         </section>
 
         {/* The invitation to install the app: what it adds to the game played
@@ -428,7 +456,7 @@ function App() {
               <p>{t('app.lead')}</p>
               <div className="app-invite-actions">
                 {stores.map((store) => (
-                  <StoreLink key={store.id} store={store} variant={ownStore && store !== ownStore ? 'ghost' : 'primary'}>
+                  <StoreLink key={store.id} store={store} variant={ownStore && store !== ownStore ? 'ghost' : 'primary'} label={t(`app.${store.id}.download`)}>
                     <store.Icon size={iconSize.md} weight="fill" /> {t(`app.${store.id}.download`)}
                   </StoreLink>
                 ))}
@@ -467,7 +495,7 @@ function App() {
               <p>{t('lore.intro1')}</p>
               <p>{t('lore.intro2')}</p>
             </div>
-            <aside className="lore-creed">
+            <div className="lore-creed">
               <CreedIcon size={iconSize.hero} weight="duotone" />
               <blockquote>{t('lore.creedQuote')}</blockquote>
               <p>{t('lore.creedBody')}</p>
@@ -480,7 +508,7 @@ function App() {
                 </Button>
               </div>
               <CottageGallery images={GALLERY_IMAGES} />
-            </aside>
+            </div>
             <ul className="lore-cards">
               <li>
                 <CottageIcon size={iconSize.xl} weight="duotone" />
@@ -542,9 +570,9 @@ function App() {
       {treasuryOpen && (
         <Modal className="treasury-modal" labelledBy="treasury-title" closeLabel={t('treasury.closeAria')} onClose={() => setTreasuryOpen(false)}>
           <ChronicleIcon className="modal-emblem" size={iconSize.emblem} weight="duotone" />
-          <h2 id="treasury-title">{rewards.treasury.title}</h2>
+          <h2 id="treasury-title" lang={foreign(rewards)}>{rewards.treasury.title}</h2>
           {rewards.treasury.intro
-            ? <div className="markdown treasury-intro" dangerouslySetInnerHTML={{ __html: marked.parse(rewards.treasury.intro) as string }} />
+            ? <div className="markdown treasury-intro" lang={foreign(rewards)} dangerouslySetInnerHTML={{ __html: marked.parse(rewards.treasury.intro) as string }} />
             : <p>{foundCount ? t('treasury.fallbackProgress', { found: foundCount, total: cottages.length }) : t('treasury.fallbackEmpty')}</p>}
           <div className="badge-grid">
             {kronikaLevels.map((level) => {
@@ -562,7 +590,7 @@ function App() {
                       : earned ? <RewardIcon size={iconSize.xl} weight="fill" /> : <ShieldIcon size={iconSize.xl} />}
                   </span>
                   <span className="badge-text">
-                    <strong>{level.name}</strong>
+                    <strong lang={foreign(rewards)}>{level.name}</strong>
                     <em>{earned ? t('treasury.badgeEarned') : t('treasury.badgeLocked')}</em>
                   </span>
                 </button>
@@ -574,35 +602,36 @@ function App() {
       )}
 
       {rewardDetail && (
-        <Modal as="article" className="reward-modal" labelledBy="reward-title" stacked closeLabel={t('reward.closeAria')} onClose={() => setRewardDetail(null)}>
-          <h2 id="reward-title">{rewardDetail.name}</h2>
+        <Modal className="reward-modal" labelledBy="reward-title" stacked closeLabel={t('reward.closeAria')} onClose={() => setRewardDetail(null)}>
+          <h2 id="reward-title" lang={foreign(rewards)}>{rewardDetail.name}</h2>
           {rewardDetail.image && <div className="reward-art"><img src={rewardDetail.image} alt={rewardDetail.name} decoding="async" /></div>}
           {stored.badges[rewardDetail.id]
             ? <p className="reward-status is-earned"><RewardIcon size={iconSize.md} weight="fill" /> {t('reward.earned')}</p>
             : <p className="reward-status">{rewardLockedHint(rewardDetail, cottages.length)}</p>}
-          {rewardDetail.body && <div className="markdown" dangerouslySetInnerHTML={{ __html: marked.parse(rewardDetail.body) as string }} />}
+          {rewardDetail.body && <div className="markdown" lang={foreign(rewards)} dangerouslySetInnerHTML={{ __html: marked.parse(rewardDetail.body) as string }} />}
         </Modal>
       )}
 
       {story && (
-        <Modal as="article" className="story-modal" labelledBy="story-title" closeLabel={t('story.closeAria')} onClose={() => setStory(null)}>
+        <Modal className="story-modal" labelledBy="story-title" describedBy="story-status story-reward" closeLabel={t('story.closeAria')} onClose={() => setStory(null)}>
           <div className={`story-photo${content.storyPhotos(story).length > 1 ? ' is-gallery' : ''}`}>
             {content.storyPhotos(story).map((src) => (
               <img key={src} src={src} alt={t('story.photoAlt', { title: story.title })} loading="lazy" decoding="async" />
             ))}
           </div>
           <div className="story-body">
-            <p className={`story-unlocked${storyPreviouslyFound ? ' is-returning' : ''}`} data-note={t('story.revisitNote')}>
+            <p id="story-status" className={`story-unlocked${storyPreviouslyFound ? ' is-returning' : ''}`} data-note={t('story.revisitNote')}>
               <FoundIcon size={iconSize.md} weight="fill" />
               {storyPreviouslyFound ? t('story.foundBefore') : t('story.unlocked')}
             </p>
-            <h2 id="story-title">{story.title}</h2>
-            {story.virtue && <p className="story-virtue">{t('story.virtuePrefix')} <strong>{story.virtue}</strong></p>}
+            <p id="story-reward" className="sr-only">{storyReward}</p>
+            <h2 id="story-title" lang={foreign(story)}>{story.title}</h2>
+            {story.virtue && <p className="story-virtue">{t('story.virtuePrefix')} <strong lang={foreign(story)}>{story.virtue}</strong></p>}
             <div className="audio-card">
               <StoryAudioIcon size={iconSize.xl} weight="duotone" />
               <div><strong>{t('story.listen')}</strong><AudioPlayer {...storyAudio(story.slug, language)} title={story.title} /></div>
             </div>
-            <div className="markdown" dangerouslySetInnerHTML={{ __html: marked.parse(story.storyMarkdown) as string }} />
+            <div className="markdown" lang={foreign(story)} dangerouslySetInnerHTML={{ __html: marked.parse(story.storyMarkdown) as string }} />
           </div>
         </Modal>
       )}

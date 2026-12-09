@@ -19,7 +19,9 @@ export function DeleteAccountApp() {
 
   return (
     <SitePage page="deleteAccount" mainClassName="delete-main">
-      <section className="delete-intro" aria-labelledby="delete-title">
+      {/* Not a named region: the page's heading is its name, and the section
+          that deletes the account already answers to the same words. */}
+      <section className="delete-intro">
         <p className="eyebrow">
           <ProfileIcon size={iconSize.sm} weight="fill" aria-hidden /> {t('deleteAccountPage.eyebrow')}
         </p>

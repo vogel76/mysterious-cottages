@@ -179,27 +179,29 @@ export function createContentClient(options: ContentClientOptions = {}) {
     return (await response.json()) as T
   }
 
+  /* The story file and the language it turned out to be in. */
   async function fetchStory(slug: string, language: Language) {
     try {
-      return await fetchText(CONTENT_PATHS.story(slug, language))
+      return { raw: await fetchText(CONTENT_PATHS.story(slug, language)), language }
     } catch (error) {
       // A story without a translation yet falls back to the Polish original.
       if (language === DEFAULT_LANGUAGE) throw error
-      return fetchText(CONTENT_PATHS.story(slug, DEFAULT_LANGUAGE))
+      return { raw: await fetchText(CONTENT_PATHS.story(slug, DEFAULT_LANGUAGE)), language: DEFAULT_LANGUAGE }
     }
   }
 
   async function loadCottage(location: CottageLocation, language: Language): Promise<Cottage> {
-    let raw: string
+    let story: Awaited<ReturnType<typeof fetchStory>>
     try {
-      raw = await fetchStory(location.slug, language)
+      story = await fetchStory(location.slug, language)
     } catch {
       throw new Error(`Could not load the story: ${location.slug}`)
     }
     return {
       ...location,
       country: location.country ?? DEFAULT_COUNTRY,
-      ...parseStoryFile(raw, location.slug),
+      ...parseStoryFile(story.raw, location.slug),
+      language: story.language,
     }
   }
 
@@ -228,7 +230,8 @@ export function createContentClient(options: ContentClientOptions = {}) {
     for (const path of sources) {
       try {
         const config = normalizeRewards(await fetchJson<unknown>(path))
-        if (config.levels.length) return config
+        /* The second source is the Polish file. */
+        if (config.levels.length) return { ...config, language: path === CONTENT_PATHS.rewards(language) ? language : DEFAULT_LANGUAGE }
       } catch {
         // Try the next source; the static fallback is the last resort.
       }

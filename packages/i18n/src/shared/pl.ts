@@ -20,7 +20,10 @@ export const sharedPl = {
     navAria: 'Główna nawigacja',
     openMenu: 'Otwórz menu',
     closeMenu: 'Zamknij menu',
-    languageAria: 'Wybór języka',
+    /* The name of the language button: the language it shows (its name on a
+       wide header, its code on a folded one) comes first, as it is what a
+       person speaking to the browser reads off the button. */
+    languageButton: '{{name}} ({{code}}), wybór języka',
     mobileNavTitle: 'Nawigacja wyprawy',
     signIn: 'Zaloguj się',
   },
@@ -54,6 +57,8 @@ export const sharedPl = {
     gateLead: 'Wpisz cztery cyfry z tabliczki i sprawdź, kogo udało Ci się odnaleźć.',
     codeLabel: 'Kod z tabliczki',
     digitAria: 'Cyfra {{index}} z 4',
+    /* Read to a screen reader before the first digit is typed. */
+    codeHint: 'Po wpisaniu cyfry kursor sam przechodzi do następnego pola.',
     checking: 'Sprawdzam pieczęć...',
     submit: 'Otwórz opowieść',
     chronicleOpen: 'Otwórz Kronikę',
@@ -116,7 +121,16 @@ export const sharedPl = {
     clusterCottages_few: '{{count}} Chatynki',
     clusterCottages_many: '{{count}} Chatynek',
     clusterCottages_other: '{{count}} Chatynek',
+    /* The name of a cluster's button on the site's map. A cluster holds at
+       least two, and after "Grupa" the count takes the same form for all. */
+    clusterAria: 'Grupa {{count}} Chatynek, przybliż mapę',
     openMarker: 'Otwórz {{title}}',
+    /* The same button for a cottage already found: what the pin's colour
+       and mark say to the eye. */
+    openMarkerFound: 'Otwórz {{title}} (odkryta)',
+    /* Announced to a screen reader when a cottage was chosen and the focus
+       stayed where it was (the search, a pointer). */
+    shown: 'Pokazuję: {{title}}. Informacje o Chatynce są w panelu przy mapie.',
     searchLabel: 'Wyszukaj Chatynkę',
     searchSubmit: 'Pokaż',
     searchMiss: 'Nie znaleźliśmy takiej Chatynki. Wybierz nazwę z listy.',

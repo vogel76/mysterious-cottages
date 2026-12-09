@@ -749,6 +749,9 @@ a:hover { color: var(--ember); }
   line-height: 1.4;
 }
 .footer p { margin: 0; }
+/* A link inside a sentence: its colour is too close to the text's to mark
+   it alone. */
+.footer p a { text-decoration: underline; }
 .footer__version { font-size: .75rem; opacity: .5; margin-left: auto; white-space: nowrap; }
 .footer__inner {
   max-width: 1200px; margin: 0 auto;

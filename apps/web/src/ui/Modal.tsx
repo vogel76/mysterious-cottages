@@ -17,28 +17,33 @@ type ModalProps = {
   closeLabel: string
   labelledBy?: string
   label?: string
+  /* Ids of what the dialog opens to say, read out after its name. */
+  describedBy?: string
   className?: string
   /* A card opened on top of another modal. */
   stacked?: boolean
-  /* Semantic element of the card. */
-  as?: 'section' | 'article' | 'figure' | 'div'
+  /* Semantic element of the card: one that may carry the dialog role
+     (an article may not). */
+  as?: 'section' | 'figure' | 'div'
   /* What takes the focus on open; the close control by default, a field
      for a dialog that exists to be typed into. */
   initialFocus?: RefObject<HTMLElement | null>
   children: ReactNode
 }
 
-export function Modal({ onClose, closeLabel, labelledBy, label, className, stacked, as: Card = 'section', initialFocus, children }: ModalProps) {
+export function Modal({ onClose, closeLabel, labelledBy, label, describedBy, className, stacked, as: Card = 'section', initialFocus, children }: ModalProps) {
   const closeRef = useRef<HTMLButtonElement>(null)
-  useModalLayer(onClose, initialFocus ?? closeRef)
+  const layerRef = useRef<HTMLDivElement>(null)
+  useModalLayer(onClose, initialFocus ?? closeRef, layerRef)
 
   return createPortal(
     <div
+      ref={layerRef}
       className={cx('modal-backdrop', stacked && 'is-stacked')}
       role="presentation"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
-      <Card className={cx('modal-card', className)} role="dialog" aria-modal="true" aria-labelledby={labelledBy} aria-label={label}>
+      <Card className={cx('modal-card', className)} role="dialog" aria-modal="true" aria-labelledby={labelledBy} aria-label={label} aria-describedby={describedBy}>
         <IconButton ref={closeRef} className="modal-close" label={closeLabel} onClick={onClose}>
           <CloseIcon size={iconSize.lg} />
         </IconButton>

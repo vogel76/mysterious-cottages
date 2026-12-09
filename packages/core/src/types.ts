@@ -1,5 +1,7 @@
 /* Chatynkowo domain types — shared by the web site, the mobile app and scripts. */
 
+import type { Language } from './languages'
+
 export type CottageLocation = {
   slug: string
   lat: number
@@ -34,6 +36,12 @@ export type Cottage = CottageLocation & {
   letterInvite: string
   storyMarkdown: string
   arrivalMarkdown: string
+  /* The language the texts above are written in: the one asked for, or
+     Polish where the cottage has no translation yet. A page in another
+     language marks such a text with it (`lang`), so a screen reader reads
+     it in the right voice. Absent on a cottage cached before the field
+     existed. */
+  language?: Language
 }
 
 /* One collectible reward card in the Kronika, authored in /admin/ -> Nagrody and
@@ -58,6 +66,9 @@ export type TreasuryConfig = {
 export type RewardsConfig = {
   treasury: TreasuryConfig
   levels: RewardLevel[]
+  /* The language of the words above, as for a cottage; absent on a config
+     cached before the field existed. */
+  language?: Language
 }
 
 /* Public, salted lookup of plaque codes (data/code_hashes.json):

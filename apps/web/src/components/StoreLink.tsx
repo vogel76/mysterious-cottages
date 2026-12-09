@@ -36,6 +36,9 @@ type StoreLinkProps = {
   store: Store
   variant?: ButtonVariant
   className?: string
+  /* The words the button shows. Its accessible name opens with them and
+     adds what they leave out: the app, the store, the new tab. */
+  label: string
   children: ReactNode
 }
 
@@ -43,7 +46,7 @@ type StoreLinkProps = {
    the click is counted like a page view, under the store's own path, so the
    store's install figures can be compared with how many seekers set off
    from here. */
-export function StoreLink({ store, variant = 'primary', className, children }: StoreLinkProps) {
+export function StoreLink({ store, variant = 'primary', className, label, children }: StoreLinkProps) {
   const { t } = useTranslation()
 
   return (
@@ -53,7 +56,7 @@ export function StoreLink({ store, variant = 'primary', className, children }: S
       href={STORE_LINKS[store.id]}
       rel="noreferrer"
       target="_blank"
-      aria-label={t(`app.${store.id}.downloadAria`)}
+      aria-label={label.includes(store.name) ? t('app.storeLinkAria', { label }) : t('app.storeLinkAriaIn', { label, store: store.name })}
       onClick={() => track(store.path, `Aplikacja: ${store.name}`)}
     >
       {children}

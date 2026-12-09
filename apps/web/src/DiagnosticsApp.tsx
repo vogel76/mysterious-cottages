@@ -141,7 +141,8 @@ function ReportCard() {
       {report && (
         <details className="diagnostics-preview">
           <summary>{t('diagnosticsPage.preview')}</summary>
-          <pre tabIndex={0} aria-label={t('diagnosticsPage.previewAria')}>{text}</pre>
+          {/* A region, so that the name has a role to belong to. */}
+          <pre role="region" tabIndex={0} aria-label={t('diagnosticsPage.previewAria')}>{text}</pre>
         </details>
       )}
     </section>

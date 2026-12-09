@@ -271,6 +271,37 @@ h2 {
   border-radius: calc(var(--radius) - 10px);
 }
 
+/* The keyboard's focus on the map. The map itself takes it (the arrows move
+   it, plus and minus zoom it), and a ring around the map would lie outside
+   the frame that clips it: the frame's inner edge shows it instead. */
+.fantasy-map:focus-visible {
+  outline: 0;
+}
+
+.fantasy-map:focus-visible + .map-vignette {
+  border-radius: var(--radius);
+  outline: 3px solid var(--accent-strong);
+  outline-offset: -10px;
+  /* Zoomed in, the map under the ring is light and the gold alone stands
+     at under 3:1: the dark of the map's chrome lines the ring's outer
+     side, from the frame's border up to it. */
+  box-shadow: inset 0 0 0 4px var(--map-chrome-solid), inset 0 0 85px 18px rgb(22 15 8 / 0.48);
+}
+
+/* The site's gold ring barely shows against the light map (1.3:1), so on a
+   marker it is lined with the dark of the map's own chrome, which shows
+   against the map and the gold alike. */
+.fantasy-map .leaflet-marker-icon:focus-visible {
+  border-radius: 10px;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--map-chrome-solid);
+}
+
+.fantasy-map .cottage-cluster-shell:focus-visible,
+.fantasy-map .user-location-shell:focus-visible {
+  border-radius: 50%;
+}
+
 .map-touch-shield,
 .map-touch-exit { display: none; }
 
@@ -315,7 +346,10 @@ h2 {
   inset: -7px;
   border: 2px solid rgb(77 144 210 / 0.55);
   border-radius: 50%;
-  animation: user-location-pulse 2.2s ease-out infinite;
+  /* Twice and no more: a movement that goes on beside the map for longer
+     than five seconds would need a control to stop it. The ring ends
+     faded out, the dot stays. */
+  animation: user-location-pulse 2.2s ease-out 2;
 }
 
 @keyframes user-location-pulse {
@@ -351,6 +385,23 @@ h2 {
 .cottage-marker.is-found {
   border-color: var(--map-pin-found-border);
   background: linear-gradient(145deg, var(--map-pin-found-top), var(--map-pin-found-bottom));
+  color: var(--map-pin-found-ink);
+}
+
+/* A found cottage's pin is green and the others' red-brown: one colour to
+   many eyes. Its shoulder carries the legend's mark for "found", so the two
+   differ by more than colour. The pin is tilted and its glyphs are turned
+   back upright, this one with them (.cottage-marker svg). */
+.cottage-marker-found {
+  position: absolute;
+  top: calc(50% - 10px);
+  right: -9px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--map-pin-found-bottom);
   color: var(--map-pin-found-ink);
 }
 
@@ -401,8 +452,25 @@ h2 {
   border-top-color: #2f281e !important;
 }
 
+/* The pointer can move from a marker onto its tooltip and read it there
+   (MapExplorer's keepTooltipHoverable): the tooltip takes the pointer, and
+   so does the gap between it and the marker below. */
+.fantasy-tooltip {
+  pointer-events: auto !important;
+}
+
+.fantasy-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 34px;
+}
+
+/* Twice, as the pulse of the visitor's own dot: under five seconds. */
 .search-area {
-  animation: area-pulse 2.4s ease-in-out infinite;
+  animation: area-pulse 2.4s ease-in-out 2;
 }
 
 @keyframes area-pulse {
@@ -540,6 +608,12 @@ h2 {
   opacity: 0.38;
 }
 
+/* The group clips whatever its buttons draw outside themselves, the focus
+   ring included: theirs is drawn inside. */
+.map-controls button:focus-visible {
+  outline-offset: -5px;
+}
+
 /* A locate request in flight is "working", not "unavailable" — keep the
    button fully visible and spin the icon until geolocation answers. */
 .map-controls button[aria-busy='true'] {
@@ -623,6 +697,12 @@ h2 {
   to { opacity: 1; transform: translateX(0); }
 }
 
+/* The site's gold focus ring does not show on parchment (1.2:1); inside the
+   panel it takes the panel's ink. */
+.cottage-panel :focus-visible {
+  outline-color: var(--map-panel-ink);
+}
+
 .cottage-panel-handle {
   display: none;
 }
@@ -677,6 +757,13 @@ h2 {
   background: rgb(138 97 43 / 0.1);
   color: var(--map-clue-ink);
 }
+
+/* The panel's paper darkens towards its foot, and on the tinted boxes the
+   theme's inks (shared with the app, so left as they are) fall short of
+   4.5:1 there: 3.8 the found one, 4.4 the clue. A shade darker, both hold
+   4.5:1 wherever the box stands. */
+.found-notice { color: #344a2b; }
+.cottage-clue { color: #5c411f; }
 
 .arrival-guide {
   color: var(--map-panel-text);
@@ -757,7 +844,9 @@ h2 {
 
 .code-form--gate .pin-input input {
   min-height: 66px;
-  border-color: rgb(230 190 101 / 0.48);
+  /* The outline is all that marks an empty digit: it stands at over 3:1
+     against the panel (it was 2.7:1). */
+  border-color: rgb(230 190 101 / 0.58);
   background: rgb(7 25 19 / 0.8);
   font-size: 1.85rem;
 }
@@ -939,6 +1028,17 @@ h2 {
 
 .badge-item.is-earned .badge-text em {
   color: var(--success);
+}
+
+/* A reward still to be earned is dimmed as a whole, which took its caption
+   down to 4.1:1: the caption starts lighter, and ends at 4.8:1. */
+.badge-item:not(.is-earned) .badge-text em {
+  color: #d8cfba;
+}
+
+.badge-item:not(.is-earned):hover .badge-text em,
+.badge-item:not(.is-earned):focus-visible .badge-text em {
+  color: var(--ink-soft);
 }
 
 /* Detail view for one reward, opened on top of the Kronika grid. */
@@ -1135,10 +1235,13 @@ h2 {
 .custom-audio input[type='range']::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--accent) var(--range-progress), rgb(238 224 190 / .16) var(--range-progress));
+  /* The part still to play is drawn at over 3:1 against the player: at
+     1.5:1 the bar's length, and so how far the tale has got, could not
+     be made out. */
+  background: linear-gradient(90deg, var(--accent) var(--range-progress), rgb(238 224 190 / .45) var(--range-progress));
 }
 
-.custom-audio input[type='range']::-moz-range-track { height: 4px; border-radius: 4px; background: rgb(238 224 190 / .16); }
+.custom-audio input[type='range']::-moz-range-track { height: 4px; border-radius: 4px; background: rgb(238 224 190 / .45); }
 .custom-audio input[type='range']::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--accent); }
 .custom-audio input[type='range']::-webkit-slider-thumb {
   width: 14px;
@@ -1151,7 +1254,9 @@ h2 {
   box-shadow: 0 2px 8px rgb(0 0 0 / .4);
 }
 .custom-audio input[type='range']::-moz-range-thumb { width: 11px; height: 11px; border: 2px solid #f5d789; border-radius: 50%; background: #6f4d20; }
-.custom-audio input[type='range']:focus-visible { outline: 0; }
+/* The sliders take the site's ring under the keyboard: the glow on the thumb
+   alone is too faint to count (1.3:1) and Firefox has none. */
+.custom-audio input[type='range']:focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 4px; border-radius: 9px; }
 .custom-audio input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgb(235 198 111 / .22); }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1236,6 +1341,18 @@ h2 {
 
   .map-vignette {
     border-width: 4px;
+  }
+
+  /* The thinner border leaves more to line up to the focus ring. */
+  .fantasy-map:focus-visible + .map-vignette {
+    box-shadow: inset 0 0 0 6px var(--map-chrome-solid), inset 0 0 85px 18px rgb(22 15 8 / 0.48);
+  }
+
+  /* The open sheet lies over the map's lower controls: hidden along with
+     what covers them, they no longer take a focus that nobody could see. */
+  .map-explorer.has-selection .map-controls,
+  .map-explorer.has-selection .map-touch-exit {
+    visibility: hidden;
   }
 
   .map-topbar {
@@ -1551,7 +1668,9 @@ h2 {
 .field-guide-intro > p:last-child { max-width: 49ch; margin: 0; color: var(--ink-soft); font-size: .92rem; }
 .field-guide-steps { grid-area: steps; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--line); border: 1px solid var(--line-strong); border-top-color: var(--line); border-left: 0; border-radius: 0 0 18px 0; }
 .field-guide-steps li { position: relative; display: grid; min-height: 155px; align-content: end; padding: 21px 23px; background: var(--page-raised); }
-.field-guide-steps li > span { position: absolute; top: 15px; right: 17px; color: var(--line-strong); font-family: 'Cinzel Decorative'; font-size: 1.3rem; }
+/* The numbers are text, not rules: the rule colour is too faint to read
+   (3.3:1 on the raised page), this one reaches 5.4:1. */
+.field-guide-steps li > span { position: absolute; top: 15px; right: 17px; color: rgb(211 177 100 / .8); font-family: 'Cinzel Decorative'; font-size: 1.3rem; }
 .field-guide-steps svg { margin-bottom: 15px; color: var(--accent-strong); }
 .field-guide-steps strong { font-size: 1.12rem; }
 .field-guide-steps p { margin: 3px 0 0; color: var(--ink-faint); font-size: .84rem; }
@@ -1798,7 +1917,9 @@ h2 {
   .atlas-heading { width: calc(100vw - 24px); max-width: calc(100vw - 24px); grid-template-columns: minmax(0, 1fr); gap: 7px; margin: 0 12px; padding: 16px 17px 15px; }
   .atlas-heading .eyebrow { margin-bottom: 5px; font-size: .7rem; }
   .atlas-heading h2 { max-width: 100%; font-size: clamp(1.42rem, 6.5vw, 1.75rem); overflow-wrap: anywhere; text-wrap: wrap; }
-  .atlas-heading > p { display: -webkit-box; overflow: hidden; font-size: .82rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  /* Never clamped to a number of lines: wider text spacing set by the
+     reader would push the last line out of sight. */
+  .atlas-heading > p { font-size: .82rem; }
   .expedition-board .map-explorer {
     width: calc(100% - 24px);
     min-height: 570px;
@@ -1837,7 +1958,10 @@ h2 {
   .app-invite-intro { padding: 26px 24px 28px; }
   .app-invite-intro h2 { max-width: 100%; font-size: clamp(1.55rem, 7.4vw, 2.4rem); overflow-wrap: anywhere; text-wrap: wrap; }
   .app-invite-actions { width: 100%; }
-  .app-invite-actions .button { flex: 1 1 100%; }
+  /* The label may take a second line: kept on one, a reader's wider letter
+     spacing pushed the whole card past the edge of a narrow phone. */
+  .app-invite-actions .button { flex: 1 1 100%; white-space: normal; text-align: center; }
+  .app-invite-actions .button svg { flex: none; }
   .app-invite-perks { grid-template-columns: minmax(0, 1fr); }
   .expedition-board .map-topbar { grid-template-columns: 104px minmax(0, 1fr); }
   .expedition-board .map-search { min-width: 0; }
@@ -1880,10 +2004,23 @@ h2 {
 
   .map-touch-shield small { max-width: 28ch; padding: 5px 9px; border-radius: 8px; background: rgb(40 32 23 / .82); color: #d1c29f; font-size: .75rem; }
 
+  /* The button fills the map, so a ring around it would lie outside the
+     frame: the ring goes around the label that looks like the button, lined
+     with dark as on the markers. */
+  .map-touch-shield:focus-visible { outline: 0; }
+  .map-touch-shield:focus-visible span {
+    outline: 3px solid var(--accent-strong);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--map-chrome-solid), 0 10px 28px rgb(20 13 7 / .38);
+  }
+
+  /* Hidden, not only transparent: what cannot be seen must not take the
+     keyboard's focus either. */
   .map-explorer.is-touch-locked .map-topbar,
   .map-explorer.is-touch-locked .map-controls,
   .map-explorer.is-touch-locked .map-legend,
   .map-explorer.is-touch-locked .map-tip {
+    visibility: hidden;
     opacity: 0;
     pointer-events: none;
   }
@@ -1891,7 +2028,7 @@ h2 {
   .map-topbar,
   .map-controls,
   .map-legend,
-  .map-tip { transition: opacity 160ms ease; }
+  .map-tip { transition: opacity 160ms ease, visibility 160ms; }
 
   /* Only reset + locate are visible here (the zoom pair is hidden), laid out
      as a row so the controls stay below the map tip instead of piercing it. */
@@ -1932,6 +2069,12 @@ h2 {
     font-weight: 700;
   }
 
+  /* Over the map, the ring is lined with dark like the markers'. */
+  .map-touch-exit:focus-visible {
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--map-chrome-solid);
+  }
+
   .atlas-mobile-actions {
     display: grid;
     grid-column: 1 / -1;
@@ -1957,6 +2100,8 @@ h2 {
   }
 
   .atlas-mobile-actions button + button { border-left: 1px solid var(--line); }
+  /* The bar clips what lies outside it: the focus ring is drawn inside the button. */
+  .atlas-mobile-actions button:focus-visible { outline-offset: -4px; border-radius: 9px; }
   .atlas-mobile-actions svg { color: var(--accent-strong); }
   .atlas-mobile-actions strong { display: grid; min-width: 19px; height: 19px; place-items: center; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: .67rem; }
   .treasury-toggle { display: none; }
@@ -2100,3 +2245,14 @@ h2 {
 .map-search button:active,
 .map-controls button:active:not(:disabled),
 .treasury-toggle:active { transform: translateY(1px) scale(.98); }
+
+/* On a narrow phone the button that ends the map's control stands over the
+   map's credit, in the same row at the foot of the map (the credit starts
+   after the two controls and runs under it). While that button is there,
+   the credit stands above the row, clear of both. */
+@media (max-width: 440px) {
+  .map-explorer:not(.is-touch-locked) .leaflet-control-attribution {
+    margin-bottom: 66px !important;
+    margin-left: 10px !important;
+  }
+}

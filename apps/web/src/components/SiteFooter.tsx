@@ -13,8 +13,9 @@ export function SiteFooter() {
           hrefs live in the dictionaries next to the labels. */}
       <nav aria-label={t('footer.docsAria')}><a href={t('footer.termsHref')}>{t('footer.terms')}</a><a href={t('footer.privacyHref')}>{t('footer.privacy')}</a></nav>
       <nav aria-label={t('footer.socialAria')}>
-        <a href={SOCIAL_LINKS.instagram} rel="noreferrer" target="_blank"><InstagramIcon size={iconSize.md} /> Instagram</a>
-        <a href={SOCIAL_LINKS.facebook} rel="noreferrer" target="_blank"><FacebookIcon size={iconSize.md} /> Facebook</a>
+        {/* Both open a new tab; the name says so, as the store links' names do. */}
+        <a href={SOCIAL_LINKS.instagram} rel="noreferrer" target="_blank" aria-label={t('common.opensInNewTab', { label: 'Instagram' })}><InstagramIcon size={iconSize.md} /> Instagram</a>
+        <a href={SOCIAL_LINKS.facebook} rel="noreferrer" target="_blank" aria-label={t('common.opensInNewTab', { label: 'Facebook' })}><FacebookIcon size={iconSize.md} /> Facebook</a>
       </nav>
       <span className="footer-rev" aria-hidden="true">rev: {__COMMIT_HASH__}</span>
     </footer>

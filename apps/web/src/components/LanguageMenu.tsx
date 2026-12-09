@@ -65,7 +65,7 @@ export function LanguageMenu() {
         className="language-menu-trigger"
         aria-haspopup="true"
         aria-expanded={open}
-        aria-label={t('header.languageAria')}
+        aria-label={t('header.languageButton', { name: active.nativeName, code: active.code.toUpperCase() })}
         onClick={() => setOpen((value) => !value)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' && !open) {
@@ -75,7 +75,7 @@ export function LanguageMenu() {
         }}
       >
         {/* The name on a desktop, the code where the header is folded; the
-            control's own name is the aria-label above. */}
+            control's own name is the aria-label above, which holds both. */}
         <span className="language-menu-trigger__name" lang={active.code}>{active.nativeName}</span>
         <span className="language-menu-trigger__code" aria-hidden="true">{active.code.toUpperCase()}</span>
         <ExpandIcon size={iconSize.xs} weight="bold" aria-hidden />

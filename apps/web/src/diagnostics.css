@@ -86,6 +86,10 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.8rem;
   line-height: 1.5;
+  /* Long lines wrap, with their indentation kept: on a narrow screen the
+     report was read by scrolling it both down and sideways. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 560px) {

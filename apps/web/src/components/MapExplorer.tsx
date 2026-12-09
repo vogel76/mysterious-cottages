@@ -36,14 +36,47 @@ function cottageIcon(pinImg: string | undefined, found: boolean, active: boolean
   const inner = pinImg
     ? `<img class="cottage-marker-img" src="${pinImg}" alt="" />`
     : renderToStaticMarkup(<CottageIcon size={iconSize.xl} weight="fill" aria-hidden />)
+  /* A found cottage's pin is green and the others' red-brown, which to many
+     eyes is one colour: it also carries the mark the legend shows for it. */
+  const mark = found
+    ? renderToStaticMarkup(<span className="cottage-marker-found"><FoundIcon size={iconSize.md} weight="fill" aria-hidden /></span>)
+    : ''
   return L.divIcon({
     className: 'cottage-marker-shell',
-    html: `<span class="cottage-marker${pinImg ? ' is-custom' : ''}${found ? ' is-found' : ''}${active ? ' is-active' : ''}">${inner}</span>`,
+    html: `<span class="cottage-marker${pinImg ? ' is-custom' : ''}${found ? ' is-found' : ''}${active ? ' is-active' : ''}">${inner}${mark}</span>`,
     iconSize: [52, 58],
     iconAnchor: [26, 46],
     tooltipAnchor: [0, -42],
   })
 }
+
+/* A tooltip that follows the pointer's hover must let the pointer move onto
+   it and read it there (a magnified screen shows only part of the map at a
+   time), so it does not close the instant the pointer leaves the marker:
+   the way from the marker to its tooltip keeps it open, and so does the
+   tooltip itself. A press on the tooltip is a press on its marker. */
+function keepTooltipHoverable(layer: L.Layer, onPress?: () => void) {
+  let closing = 0
+  const stay = () => window.clearTimeout(closing)
+  const leave = () => {
+    stay()
+    closing = window.setTimeout(() => layer.closeTooltip(), 120)
+  }
+  layer.off('mouseout', layer.closeTooltip, layer)
+  layer.on('mouseout', leave).on('mouseover', stay).on('remove', stay)
+  layer.on('tooltipopen', ({ tooltip }) => {
+    const element = tooltip.getElement()
+    if (!element || element.dataset.hoverable) return
+    element.dataset.hoverable = 'true'
+    element.addEventListener('mouseenter', stay)
+    element.addEventListener('mouseleave', leave)
+    if (onPress) element.addEventListener('click', onPress)
+  })
+}
+
+/* The room a marker under the keyboard's focus needs around itself: its
+   focus ring, and above a cottage's marker its tooltip too. */
+const FOCUS_ROOM = { marker: { top: 84, side: 64, bottom: 12 }, cluster: { top: 12, side: 12, bottom: 12 } }
 
 export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerProps) {
   const { t, i18n } = useTranslation()
@@ -53,6 +86,14 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
   const searchAreaRef = useRef<L.Circle | null>(null)
   const [selected, setSelected] = useState<Cottage | null>(null)
   const selectedRef = useRef<Cottage | null>(null)
+  const panelRef = useRef<HTMLElement>(null)
+  const panelTitleRef = useRef<HTMLHeadingElement>(null)
+  /* Counts the cottages chosen from the keyboard: each one sends the focus
+     to the panel, also when it is the cottage already open. */
+  const [keyboardChoices, setKeyboardChoices] = useState(0)
+  /* What a choice made without the keyboard changed, for a screen reader:
+     the focus stays where it was, so the panel is announced instead. */
+  const [announcement, setAnnouncement] = useState('')
   const [level, setLevel] = useState<MapLevel>('kraj')
   const [canZoomIn, setCanZoomIn] = useState(true)
   const [canZoomOut, setCanZoomOut] = useState(false)
@@ -63,6 +104,10 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
   const userLocationRef = useRef<L.LayerGroup | null>(null)
   const levelForZoomRef = useRef<(zoom: number) => MapLevel>(() => 'kraj')
   const [touchMapActive, setTouchMapActive] = useState(() => !window.matchMedia('(max-width: 760px)').matches)
+  const touchShieldRef = useRef<HTMLButtonElement>(null)
+  /* Set when the map was switched on or off from the keyboard: the button
+     pressed leaves the page, and the focus goes on to what replaced it. */
+  const touchHandoffRef = useRef(false)
   /* The country whose cottages the map opens on: the visitor's country when it
      has cottages (detected from the browser's languages — never geolocation),
      otherwise the only country in the data, otherwise none (Europe overview). */
@@ -80,6 +125,10 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
     const own = homeCountry ? cottages.filter((cottage) => cottage.country === homeCountry) : cottages
     return L.latLngBounds(own.map((cottage) => [cottage.lat, cottage.lng] as L.LatLngTuple)).pad(0.24)
   }, [cottages, homeCountry])
+  /* The `lang` of a cottage's texts where they are not in the page's
+     language (a Polish original standing in for a missing translation). */
+  const pageLanguage = i18n.resolvedLanguage ?? i18n.language
+  const foreign = (cottage: Cottage) => (cottage.language && cottage.language !== pageLanguage ? cottage.language : undefined)
   // Lookup so the setIcon loops (which iterate markers by slug) can find each
   // cottage's optional custom pin image without re-scanning the array.
   const cottageBySlug = useMemo(() => new Map(cottages.map((cottage) => [cottage.slug, cottage])), [cottages])
@@ -89,12 +138,18 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
     searchAreaRef.current = null
   }, [])
 
-  const chooseCottage = useCallback((cottage: Cottage) => {
+  const chooseCottage = useCallback((cottage: Cottage, fromKeyboard = false) => {
     const map = mapRef.current
     if (!map) return
     clearArea()
     selectedRef.current = cottage
     setSelected(cottage)
+    setLocateError(null)
+    /* The panel opens away from the marker. A marker opened with a key hands
+       the keyboard's focus to the panel; a pointer or the search leaves the
+       focus where it is and has the panel announced. */
+    if (fromKeyboard) setKeyboardChoices((count) => count + 1)
+    setAnnouncement(fromKeyboard ? '' : t('map.shown', { title: cottage.title }))
     setLevel('szlak')
     markersRef.current.forEach((marker, slug) => {
       marker.setIcon(cottageIcon(cottageBySlug.get(slug)?.pin_custom_img, foundSlugs.has(slug), slug === cottage.slug))
@@ -118,11 +173,25 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
       paddingTopLeft: [28, 88],
       paddingBottomRight: mobile ? [24, 320] : [420, 40],
     })
-  }, [clearArea, cottageBySlug, foundSlugs])
+  }, [clearArea, cottageBySlug, foundSlugs, t])
 
   const closeCottage = useCallback(() => {
+    /* The panel leaves the page, and a keyboard's focus inside it would be
+       lost with it: it goes back to the cottage's marker, or to the map when
+       the marker has since joined a cluster. Not scrolled to: a marker
+       panned out of the map's frame must not pull the page after it. A
+       pointer's press on the panel is left alone, as it has no place to
+       keep. */
+    const closing = selectedRef.current
+    const focused = document.activeElement
+    if (closing && focused instanceof HTMLElement && panelRef.current?.contains(focused) && focused.matches(':focus-visible')) {
+      const target = [markersRef.current.get(closing.slug)?.getElement(), mapRef.current?.getContainer()]
+        .find((element) => element?.isConnected)
+      target?.focus({ preventScroll: true })
+    }
     selectedRef.current = null
     setSelected(null)
+    setAnnouncement('')
     clearArea()
     markersRef.current.forEach((marker, slug) => marker.setIcon(cottageIcon(cottageBySlug.get(slug)?.pin_custom_img, foundSlugs.has(slug), false)))
     const zoom = mapRef.current?.getZoom() ?? 9
@@ -131,6 +200,7 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
 
   const resetMap = useCallback(() => {
     closeCottage()
+    setLocateError(null)
     mapRef.current?.flyToBounds(homeBounds, { animate: true, duration: 1.15 })
   }, [homeBounds, closeCottage])
 
@@ -156,6 +226,26 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
           setLocateError('map.locateOutside')
           return
         }
+        /* The dot is a picture with a name, not a button: the name is read
+           where it stands, and its tooltip also opens under the keyboard's
+           focus, not only under a pointer. */
+        const dot = L.marker(where, {
+          pane: 'searchArea',
+          keyboard: true,
+          icon: L.divIcon({
+            className: 'user-location-shell',
+            html: '<span class="user-location-dot"></span>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9],
+          }),
+        })
+          .bindTooltip(t('map.youAreHere'), { direction: 'top', offset: [0, -12], className: 'fantasy-tooltip' })
+          .on('add', () => {
+            const element = dot.getElement()
+            element?.setAttribute('role', 'img')
+            element?.setAttribute('aria-label', t('map.youAreHere'))
+          })
+        keepTooltipHoverable(dot)
         userLocationRef.current = L.layerGroup([
           L.circle(where, {
             pane: 'searchArea',
@@ -167,16 +257,7 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
             opacity: 0.6,
             fillOpacity: 0.12,
           }),
-          L.marker(where, {
-            pane: 'searchArea',
-            keyboard: false,
-            icon: L.divIcon({
-              className: 'user-location-shell',
-              html: '<span class="user-location-dot"></span>',
-              iconSize: [18, 18],
-              iconAnchor: [9, 9],
-            }),
-          }).bindTooltip(t('map.youAreHere'), { direction: 'top', offset: [0, -12], className: 'fantasy-tooltip' }),
+          dot,
         ]).addTo(map)
         map.flyTo(where, Math.max(map.getZoom(), 14), { duration: 1.3 })
       },
@@ -199,12 +280,6 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
       request(12000)
     }
   }, [t])
-
-  useEffect(() => {
-    if (!locateError) return
-    const timer = window.setTimeout(() => setLocateError(null), 6000)
-    return () => window.clearTimeout(timer)
-  }, [locateError])
 
   useEffect(() => {
     const container = containerRef.current
@@ -233,7 +308,8 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
     })
 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
+      /* English words in every language of the page. */
+      attribution: '&copy; <span lang="en">OpenStreetMap contributors</span>',
       minZoom: 3,
       maxZoom: 18,
       noWrap: true,
@@ -250,29 +326,192 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
       animate: true,
       clusterPane: 'cottages',
       iconCreateFunction(cluster) {
-        const house = renderToStaticMarkup(<CottageIcon size={iconSize.md} weight="fill" aria-hidden />)
+        const count = cluster.getChildCount()
+        /* Leaflet makes the cluster a button, and a bare number names
+           nothing: the count is for the eye, the hidden words say what the
+           button holds and does. */
         return L.divIcon({
           className: 'cottage-cluster-shell',
-          html: `<span class="cottage-cluster">${house}<strong>${cluster.getChildCount()}</strong></span>`,
+          html: renderToStaticMarkup(
+            <span className="cottage-cluster">
+              <CottageIcon size={iconSize.md} weight="fill" aria-hidden />
+              <strong aria-hidden="true">{count}</strong>
+              <span className="sr-only">{t('map.clusterAria', { count })}</span>
+            </span>,
+          ),
           iconSize: [58, 58],
           iconAnchor: [29, 29],
         })
       },
     }).addTo(map)
+    /* The cluster plugin zooms in on Enter alone; Space, the other key of a
+       button, does the same here and, like the plugin, leaves the focus on
+       the map, since the cluster's own element is gone after the zoom. */
+    clusters.on('clusterkeydown', (event) => {
+      const { layer, originalEvent } = event as L.LeafletEvent & { layer: L.MarkerCluster; originalEvent: KeyboardEvent }
+      if (originalEvent.key !== ' ' || originalEvent.repeat) return
+      originalEvent.preventDefault()
+      layer.zoomToBounds()
+      container.focus()
+    })
+
+    /* A title as the tooltip's text, never as its markup, and marked with
+       its language where that is not the page's. */
+    const tooltipLabel = (cottage: Cottage) => {
+      const label = document.createElement('span')
+      label.textContent = cottage.title
+      if (cottage.language && cottage.language !== i18n.resolvedLanguage) label.lang = cottage.language
+      return label
+    }
 
     cottages.forEach((cottage) => {
+      const found = foundSlugs.has(cottage.slug)
       const marker = L.marker([cottage.lat, cottage.lng], {
         pane: 'cottages',
-        icon: cottageIcon(cottage.pin_custom_img, foundSlugs.has(cottage.slug), false),
+        icon: cottageIcon(cottage.pin_custom_img, found, false),
         keyboard: true,
         riseOnHover: true,
         title: t('map.openMarker', { title: cottage.title }),
       })
-        .bindTooltip(cottage.title, { direction: 'top', offset: [0, -40], className: 'fantasy-tooltip' })
+        .bindTooltip(tooltipLabel(cottage), { direction: 'top', offset: [0, -40], className: 'fantasy-tooltip' })
         .on('click', () => chooseCottage(cottage))
+        /* Leaflet makes the marker a focusable button, but turns Enter into
+           a click only for a marker with a popup; this one opens the panel,
+           so the two keys of a button are answered here. On keydown, not
+           keypress: closing the panel returns the focus to the marker, and
+           the rest of that key press must not open the panel again. */
+        .on('keydown', ({ originalEvent }) => {
+          if (originalEvent.repeat || (originalEvent.key !== 'Enter' && originalEvent.key !== ' ')) return
+          originalEvent.preventDefault() // Space would scroll the page.
+          chooseCottage(cottage, true)
+        })
+      /* What the pin's colour and mark say to the eye, the button's name
+         says to a screen reader. Set each time the marker comes back out
+         of a cluster, as Leaflet builds its element anew. */
+      if (found) marker.on('add', () => marker.getElement()?.setAttribute('aria-label', t('map.openMarkerFound', { title: cottage.title })))
+      keepTooltipHoverable(marker, () => chooseCottage(cottage))
       clusters.addLayer(marker)
       markersRef.current.set(cottage.slug, marker)
     })
+
+    /* Escape puts away an open tooltip without the pointer or the focus
+       having to leave its marker, and only the tooltip: the panel or a
+       menu waits for the next press. */
+    const dismissTooltips = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || container.closest('[inert]')) return
+      let dismissed = false
+      map.eachLayer((layer) => {
+        if (!(layer instanceof L.Tooltip)) return
+        map.closeTooltip(layer)
+        dismissed = true
+      })
+      if (dismissed) event.stopPropagation()
+    }
+    document.addEventListener('keydown', dismissTooltips, true)
+
+    /* The search bar, the controls, the legend and the open panel lie over
+       the map, and Leaflet only keeps a focused marker inside the map's
+       frame: one that takes the keyboard's focus under any of them is
+       moved into the clear, with room for its ring and its tooltip, and
+       the page follows it. Returns whether anything had to move. */
+    const reveal = (icon: HTMLElement) => {
+      const explorer = container.parentElement
+      if (!explorer) return false
+      /* A marker outside the frame is brought into it by the browser, which
+         scrolls the map's own box for the focus; Leaflet undoes that scroll
+         a moment later. Undone here first, so that the marker is measured
+         where it will really stand. */
+      container.scrollTop = 0
+      container.scrollLeft = 0
+      const frame = container.getBoundingClientRect()
+      const free = { top: frame.top, right: frame.right, bottom: frame.bottom, left: frame.left }
+      explorer.querySelectorAll<HTMLElement>('.map-topbar, .map-controls, .map-legend, .map-tip, .map-touch-exit, .cottage-panel').forEach((element) => {
+        const box = element.getBoundingClientRect()
+        if (!box.width || !box.height || getComputedStyle(element).visibility === 'hidden') return
+        /* Each lies along one edge of the map: the edge from which it
+           takes the least of the map is the one it takes room from. */
+        const takes = [
+          ['top', (box.bottom - frame.top) * frame.width], ['bottom', (frame.bottom - box.top) * frame.width],
+          ['left', (box.right - frame.left) * frame.height], ['right', (frame.right - box.left) * frame.height],
+        ] as const
+        const [edge] = takes.reduce((least, next) => (next[1] < least[1] ? next : least))
+        if (edge === 'top') free.top = Math.max(free.top, box.bottom)
+        if (edge === 'bottom') free.bottom = Math.min(free.bottom, box.top)
+        if (edge === 'left') free.left = Math.max(free.left, box.right)
+        if (edge === 'right') free.right = Math.min(free.right, box.left)
+      })
+      const room = icon.classList.contains('cottage-cluster-shell') ? FOCUS_ROOM.cluster : FOCUS_ROOM.marker
+      const box = icon.getBoundingClientRect()
+      const along = (start: number, end: number, before: number, after: number, from: number, to: number) => {
+        /* Too little room for the marker with its ring and tooltip: the
+           marker itself comes first, and is centred where even it does
+           not fit. */
+        const fits = end - start + before + after <= to - from
+        if (end - start > to - from) return (start + end) / 2 - (from + to) / 2
+        const low = start - (fits ? before : 0)
+        const high = end + (fits ? after : 0)
+        return low < from ? low - from : high > to ? high - to : 0
+      }
+      const offset = L.point(
+        along(box.left, box.right, room.side, room.side, free.left, free.right),
+        along(box.top, box.bottom, room.top, room.bottom, free.top, free.bottom),
+      ).round()
+      if (offset.x || offset.y) map.panBy(offset)
+      /* The frame can be taller than the window, so a marker clear of the
+         map's chrome may still lie below the fold or under the site's
+         header. */
+      const header = document.querySelector('.site-header')
+      const ceiling = header && getComputedStyle(header).position === 'sticky' ? Math.max(0, header.getBoundingClientRect().bottom) : 0
+      const above = Math.round(box.top - offset.y - room.top - ceiling)
+      const below = Math.round(box.bottom - offset.y + room.bottom - window.innerHeight)
+      const scroll = above < 0 ? above : below > 0 ? below : 0
+      if (scroll) window.scrollBy({ top: scroll })
+      return Boolean(offset.x || offset.y || scroll)
+    }
+
+    /* Tab held down goes through the markers faster than the map moves, and
+       the markers themselves come and go as it does: once the map has come
+       to rest, the focused one is looked at again, and moved again if it
+       still does not stand in the clear. A few times at most, and never
+       while the map is on its way: a move cut short reports its end as
+       well, and answering each of those would chase the map away. A move
+       the visitor makes by hand ends the watch. */
+    const REST_MS = 320
+    let revealing: HTMLElement | null = null
+    let corrections = 0
+    let settling = 0
+    const revealFocused = (event: FocusEvent) => {
+      const icon = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('.leaflet-marker-icon') : null
+      if (!icon || !icon.matches(':focus-visible')) return
+      revealing = icon
+      corrections = 0
+      reveal(icon)
+    }
+    const settleFocused = () => {
+      window.clearTimeout(settling)
+      if (!revealing) return
+      settling = window.setTimeout(() => {
+        if (!revealing) return
+        if (!revealing.isConnected) {
+          /* The map let go of the marker as it moved (it keeps only those
+             near the view) and the focus fell to the page: the map takes
+             it, so that Tab goes on from here and not from the top. */
+          if (document.activeElement === document.body) container.focus({ preventScroll: true })
+          revealing = null
+        } else if (document.activeElement !== revealing || corrections >= 3 || !reveal(revealing)) {
+          revealing = null
+        } else {
+          corrections += 1
+        }
+      }, REST_MS)
+    }
+    const endReveal = () => {
+      window.clearTimeout(settling)
+      revealing = null
+    }
+    container.addEventListener('focusin', revealFocused)
+    map.on('moveend', settleFocused)
+    map.on('dragstart zoomstart', endReveal)
 
     /* The level indicator describes what the view shows: europa until the
        country under the map's centre fills the view's longer side (not just
@@ -323,6 +562,9 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
 
     return () => {
       resizeObserver.disconnect()
+      document.removeEventListener('keydown', dismissTooltips, true)
+      container.removeEventListener('focusin', revealFocused)
+      window.clearTimeout(settling)
       map.off()
       map.remove()
       mapRef.current = null
@@ -363,6 +605,57 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
     }
   }, [cottages])
 
+  /* A cottage chosen from the keyboard opens its panel beside the map, away
+     from its marker: the focus follows, to the panel's heading. Without the
+     browser's own jump to the focused element (on a phone the panel is a
+     sheet still sliding in from below the map, and the page would scroll to
+     where it starts); on the wide layout the heading is then brought into
+     view if it is not already. */
+  useEffect(() => {
+    const title = panelTitleRef.current
+    if (!keyboardChoices || !title) return
+    title.focus({ preventScroll: true })
+    if (!window.matchMedia('(max-width: 760px)').matches) title.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [keyboardChoices])
+
+  /* On a phone the map waits behind a button until it is switched on, and
+     is switched off by another: each button leaves the page when pressed.
+     Pressed from the keyboard, it hands the focus on: to the map once it is
+     on, back to the first button once it is off. */
+  useEffect(() => {
+    if (!touchHandoffRef.current) return
+    touchHandoffRef.current = false
+    const next = touchMapActive ? containerRef.current : touchShieldRef.current
+    next?.focus({ preventScroll: true })
+  }, [touchMapActive])
+
+  /* On a narrow screen the open panel is a sheet that covers the map up to
+     the search bar, markers and all. Under it they leave the keyboard's
+     order, where their focus could not be seen, and return when the sheet
+     closes; a pointer still reaches the ones that show above it. Markers
+     come and go as the map moves, and the map itself is rebuilt when the
+     language or the finds change, so the whole of it is watched. */
+  const sheetOpen = Boolean(selected)
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const narrow = window.matchMedia('(max-width: 760px)')
+    const apply = () => {
+      const tabIndex = sheetOpen && narrow.matches ? -1 : 0
+      container.querySelectorAll<HTMLElement>('.leaflet-marker-icon').forEach((icon) => {
+        if (icon.tabIndex !== tabIndex) icon.tabIndex = tabIndex
+      })
+    }
+    apply()
+    const observer = new MutationObserver(apply)
+    observer.observe(container, { childList: true, subtree: true })
+    narrow.addEventListener('change', apply)
+    return () => {
+      observer.disconnect()
+      narrow.removeEventListener('change', apply)
+    }
+  }, [sheetOpen])
+
   function submitSearch(event: React.FormEvent) {
     event.preventDefault()
     const locale = i18n.resolvedLanguage ?? 'pl'
@@ -378,16 +671,37 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
 
   return (
     <div className={`map-explorer${selected ? ' has-selection' : ''}${touchMapActive ? '' : ' is-touch-locked'}`}>
-      <div ref={containerRef} className="fantasy-map" aria-label={t('map.interactiveAria')} />
+      {/* Behind the button that switches it on, the map is out of reach of
+          a pointer, and so it is of the keyboard and of a screen reader. */}
+      <div ref={containerRef} className="fantasy-map" role="region" aria-label={t('map.interactiveAria')} inert={!touchMapActive} />
       <div className="map-vignette" aria-hidden="true" />
 
       {!touchMapActive && (
-        <button className="map-touch-shield" type="button" onClick={() => setTouchMapActive(true)}>
+        <button
+          ref={touchShieldRef}
+          className="map-touch-shield"
+          type="button"
+          onClick={(event) => {
+            touchHandoffRef.current = event.currentTarget.matches(':focus-visible')
+            setTouchMapActive(true)
+          }}
+        >
           <span><PinIcon size={iconSize.lg} weight="fill" /> {t('map.enable')}</span>
           <small>{t('map.enableHint')}</small>
         </button>
       )}
-      {touchMapActive && <button className="map-touch-exit" type="button" onClick={() => setTouchMapActive(false)}>{t('map.exitTouch')}</button>}
+      {touchMapActive && (
+        <button
+          className="map-touch-exit"
+          type="button"
+          onClick={(event) => {
+            touchHandoffRef.current = event.currentTarget.matches(':focus-visible')
+            setTouchMapActive(false)
+          }}
+        >
+          {t('map.exitTouch')}
+        </button>
+      )}
 
       <div className="map-topbar">
         <div className="map-level" aria-live="polite">
@@ -423,7 +737,7 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
         </button>
       </nav>
 
-      <div className="map-legend" aria-label={t('map.legendAria')}>
+      <div className="map-legend" role="group" aria-label={t('map.legendAria')}>
         <span><CottageIcon size={iconSize.md} weight="fill" /> {t('map.legendCottage')}</span>
         <span><FoundIcon size={iconSize.md} weight="fill" /> {t('map.legendFound')}</span>
         <span><i className="legend-area" /> {t('map.legendArea')}</span>
@@ -433,20 +747,28 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
         <p className="map-tip"><SearchIcon size={iconSize.md} aria-hidden /> {t('map.tip')}</p>
       )}
 
+      {/* Always on the page, so that a change of its text is announced. */}
+      <p className="sr-only" role="status">{announcement}</p>
+
       {selected && (
-        <aside className="cottage-panel" aria-label={t('map.panelAria', { title: selected.title })}>
+        <section
+          ref={panelRef}
+          className="cottage-panel"
+          aria-label={t('map.panelAria', { title: selected.title })}
+          onKeyDown={(event) => { if (event.key === 'Escape') closeCottage() }}
+        >
           <div className="cottage-panel-handle" aria-hidden="true" />
           <IconButton className="panel-close" label={t('map.closePanel')} onClick={closeCottage}><CloseIcon size={iconSize.md} /></IconButton>
           <p className="cottage-region">{countryName(selected.country, i18n.resolvedLanguage ?? i18n.language)}</p>
-          <h3>{selected.title}</h3>
-          <p className="cottage-resident">{t('map.residentPrefix')} <strong>{selected.occupant || t('map.defaultOccupant')}</strong></p>
+          <h3 ref={panelTitleRef} tabIndex={-1} lang={foreign(selected)}>{selected.title}</h3>
+          <p className="cottage-resident">{t('map.residentPrefix')} <strong lang={selected.occupant ? foreign(selected) : undefined}>{selected.occupant || t('map.defaultOccupant')}</strong></p>
           {foundSlugs.has(selected.slug) ? (
             <p className="found-notice"><FoundIcon size={iconSize.md} weight="fill" /> {t('map.alreadyInTreasury')}</p>
           ) : (
             <p className="cottage-clue">{t('map.clue')}</p>
           )}
           {selected.arrivalMarkdown && (
-            <div className="arrival-guide" dangerouslySetInnerHTML={{ __html: marked.parse(selected.arrivalMarkdown) as string }} />
+            <div className="arrival-guide" lang={foreign(selected)} dangerouslySetInnerHTML={{ __html: marked.parse(selected.arrivalMarkdown) as string }} />
           )}
           <div className="cottage-panel-actions">
             <LinkButton
@@ -454,6 +776,7 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
               href={`https://www.google.com/maps/dir/?api=1&destination=${selected.lat},${selected.lng}`}
               target="_blank"
               rel="noreferrer"
+              aria-label={t('common.opensInNewTab', { label: t('map.navigate') })}
             >
               <NavigateIcon size={iconSize.md} weight="fill" /> {t('map.navigate')}
             </LinkButton>
@@ -461,7 +784,7 @@ export function MapExplorer({ cottages, foundSlugs, onOpenCode }: MapExplorerPro
               <PinIcon size={iconSize.md} /> {t('map.haveCode')}
             </Button>
           </div>
-        </aside>
+        </section>
       )}
     </div>
   )

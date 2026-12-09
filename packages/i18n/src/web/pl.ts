@@ -22,6 +22,9 @@ export const webPl = {
   },
   common: {
     skipToContent: 'Przejdź do treści',
+    /* The accessible name of a link that opens a new tab: its visible
+       label, then the notice. */
+    opensInNewTab: '{{label}} (otwiera się w nowej karcie)',
   },
   /* The invitation to install the app: what the app adds to the site's
      game, and the stores it is published in, Google Play and the App Store. */
@@ -39,18 +42,22 @@ export const webPl = {
     title: 'Chatynkowo masz teraz w kieszeni',
     lead:
       'Aplikacja Chatynkowo jest już w Google Play i App Store. Zabierz ją na szlak: wpisz kod z tabliczek, nawiguj do najbliższej Chatynki i ciesz się przygodą także tam, gdzie nie ma zasięgu.',
+    /* The accessible name of a button to a store. It opens with the words
+       the button shows ("Pobierz", "Google Play", "Pobierz z Google Play"),
+       so a person speaking to the browser can say what they read; the
+       second form adds the store where those words do not name it. */
+    storeLinkAria: '{{label}}: aplikacja Chatynkowo (otwiera się w nowej karcie)',
+    storeLinkAriaIn: '{{label}}: aplikacja Chatynkowo, {{store}} (otwiera się w nowej karcie)',
     /* One store's words, under the store's id (STORE_LINKS in
        @chatynkowo/core): the ribbon's line on a device that installs from
-       it, its button in the section and that button's accessible name. */
+       it and its button in the section. */
     googlePlay: {
       ribbonText: 'Już dostępna w Google Play',
       download: 'Pobierz z Google Play',
-      downloadAria: 'Pobierz aplikację Chatynkowo z Google Play (otwiera się w nowej karcie)',
     },
     appStore: {
       ribbonText: 'Już dostępna w App Store',
       download: 'Pobierz z App Store',
-      downloadAria: 'Pobierz aplikację Chatynkowo z App Store (otwiera się w nowej karcie)',
     },
     /* Competition stands for the ranking today and for whatever the app
        grows into later, so the title names the idea, not the feature. */
@@ -141,7 +148,7 @@ export const webPl = {
   },
   gallery: {
     listAria: 'Galeria zdjęć Chatynek',
-    openPhoto: 'Powiększ zdjęcie {{index}} z {{count}}',
+    openPhoto: 'Powiększ zdjęcie {{index}} z {{count}}: {{description}}',
     lightboxAria: 'Zdjęcie {{index}} z {{count}}',
     closeAria: 'Zamknij podgląd',
     photoAlt: 'Baśniowa chatynka Elfów ukryta w lesie',

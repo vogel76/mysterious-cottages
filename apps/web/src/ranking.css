@@ -180,6 +180,8 @@
   max-width: 100%;
   margin-top: 10px;
   overflow: hidden;
+  /* A name of one long word breaks rather than losing its end. */
+  overflow-wrap: anywhere;
   color: var(--ink);
   font-family: 'Cinzel Decorative', Georgia, serif;
   font-size: clamp(1rem, 1.35vw, 1.12rem);
@@ -303,14 +305,14 @@
   text-align: center;
 }
 
+/* A name that does not fit its column goes on to a second line: cut with
+   an ellipsis, a narrow screen lost its end and the seeker's own mark. */
 .rank-name {
   min-width: 0;
-  overflow: hidden;
   color: var(--ink);
   font-size: 1.06rem;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .rank-you {

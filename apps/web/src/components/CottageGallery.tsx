@@ -33,7 +33,7 @@ export function CottageGallery({ images }: { images: Array<{ full: string; thumb
             <button
               type="button"
               onClick={() => setViewed(index)}
-              aria-label={t('gallery.openPhoto', { index: index + 1, count: images.length })}
+              aria-label={t('gallery.openPhoto', { index: index + 1, count: images.length, description: t('gallery.photoAlt') })}
             >
               <img src={image.thumb} alt="" loading="lazy" decoding="async" />
             </button>
@@ -54,7 +54,8 @@ export function CottageGallery({ images }: { images: Array<{ full: string; thumb
             <IconButton label={t('gallery.previous')} onClick={() => step(-1)}>
               <PreviousIcon size={iconSize.md} />
             </IconButton>
-            <span>{viewed + 1} / {images.length}</span>
+            {/* Announced when a press of the arrows changes the photo. */}
+            <span aria-live="polite">{viewed + 1} / {images.length}</span>
             <IconButton label={t('gallery.next')} onClick={() => step(1)}>
               <NextIcon size={iconSize.md} />
             </IconButton>

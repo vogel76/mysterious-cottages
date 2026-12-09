@@ -71,7 +71,10 @@
 
 .header-account svg { color: var(--accent); }
 .header-account .avatar { width: 22px; height: 22px; font-size: .6rem; }
-.header-account__label { max-width: 10ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.header-account__label { white-space: nowrap; }
+/* A long name is cut short; the words "sign in" never are, also when a
+   reader widens the spacing of the text. */
+.header-account__label--name { max-width: 10ch; overflow: hidden; text-overflow: ellipsis; }
 .header-account[aria-current] { background: rgb(210 166 77 / .14); color: var(--ink); }
 
 .language-menu { position: relative; display: inline-flex; }

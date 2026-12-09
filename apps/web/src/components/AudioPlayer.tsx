@@ -66,6 +66,8 @@ export function AudioPlayer({ src, fallbackSrc, title }: { src: string; fallback
           max={duration || 0}
           step="0.1"
           value={current}
+          /* Read out as the time the eye sees beside it, not as seconds. */
+          aria-valuetext={`${formatTime(current)} / ${formatTime(duration)}`}
           style={{ '--range-progress': `${progress}%` } as React.CSSProperties}
           onChange={(event) => {
             const next = Number(event.target.value)
@@ -80,7 +82,7 @@ export function AudioPlayer({ src, fallbackSrc, title }: { src: string; fallback
       </button>
       <label className="audio-volume">
         <span className="sr-only">{t('audio.volume')}</span>
-        <input type="range" min="0" max="1" step="0.05" value={volume} style={{ '--range-progress': `${volume * 100}%` } as React.CSSProperties} onChange={(event) => changeVolume(Number(event.target.value))} />
+        <input type="range" min="0" max="1" step="0.05" value={volume} aria-valuetext={`${Math.round(volume * 100)}%`} style={{ '--range-progress': `${volume * 100}%` } as React.CSSProperties} onChange={(event) => changeVolume(Number(event.target.value))} />
       </label>
     </div>
   )

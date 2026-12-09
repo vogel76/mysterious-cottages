@@ -29,7 +29,7 @@ export function HeaderAccount({ page }: { page: SitePageId }) {
       ) : (
         <ProfileIcon size={iconSize.md} weight={account.ready ? 'regular' : 'duotone'} aria-hidden />
       )}
-      {account.ready && <span className="header-account__label">{signedIn ? name : t('header.signIn')}</span>}
+      {account.ready && <span className={signedIn ? 'header-account__label header-account__label--name' : 'header-account__label'}>{signedIn ? name : t('header.signIn')}</span>}
     </a>
   )
 }
