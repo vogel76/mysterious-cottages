@@ -199,7 +199,8 @@
   font-size: .86rem;
 }
 
-.site-footer nav { display: flex; gap: 18px; }
+/* The list wraps where a row of it would not fit, at any width. */
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 18px; }
 /* The treasury toggle floats over the bottom-right corner, so the build
    marker sits on the left. */
 .footer-rev { position: absolute; bottom: 8px; left: 14px; color: inherit; font-size: .8rem; letter-spacing: .04em; opacity: .78; }
@@ -263,7 +264,12 @@
     align-items: stretch;
     justify-content: stretch;
     gap: 0;
-    overflow: hidden;
+    /* In a window too short for the whole list (a phone held sideways, a
+       page zoomed to 400%) the list scrolls inside itself, so every item
+       stays within reach: 6px above it, 10px below. */
+    max-height: calc(100vh - var(--header-height) - 16px);
+    max-height: calc(100dvh - var(--header-height) - 16px);
+    overflow: hidden auto;
     padding: 7px;
     border: 1px solid var(--line-strong);
     border-radius: 16px;
@@ -347,7 +353,6 @@
 
 @media (max-width: 760px) {
   .site-footer { grid-template-columns: 1fr; gap: 22px; padding: 32px 20px 90px; }
-  .site-footer nav { flex-wrap: wrap; }
 }
 
 /* The narrowest phones: the wordmark gives way to the controls, the logo

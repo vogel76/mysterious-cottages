@@ -31,6 +31,14 @@ const PAGES: Record<SitePageId, { href: string; main: string; title: string; des
   diagnostics: { href: 'diagnostics.html', main: 'diagnostics-main', title: 'meta.diagnosticsTitle', description: 'meta.diagnosticsDescription' },
 }
 
+/* The pages no menu leads to. The footer lists them on every page, so each
+   can be found from anywhere and not only from the profile or the legal
+   texts (WCAG 2.4.5); the link reads as the page's own heading does. */
+const FOOTER_PAGES = [
+  { id: 'diagnostics', label: 'diagnosticsPage.title' },
+  { id: 'deleteAccount', label: 'deleteAccountPage.title' },
+] as const
+
 type SitePageProps = {
   page: SitePageId
   /* The home page scrolls to its own sections (or opens the code dialog);
@@ -66,7 +74,7 @@ export function SitePage({ page, onSection, mainClassName, children }: SitePageP
         )}
         {children}
       </main>
-      <SiteFooter />
+      <SiteFooter links={FOOTER_PAGES.map(({ id, label }) => ({ label: t(label), href: PAGES[id].href, current: id === page }))} />
     </div>
   )
 }

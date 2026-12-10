@@ -570,11 +570,7 @@ function App() {
       {achievement && <div className="achievement-toast" role="status"><ChronicleIcon size={iconSize.md} weight="fill" />{achievement}</div>}
 
       {treasuryOpen && (
-        <Modal className="treasury-modal" labelledBy="treasury-name treasury-title" closeLabel={t('treasury.closeAria')} onClose={() => setTreasuryOpen(false)}>
-          {/* The buttons that open and close this dialog call it the
-              Chronicle, and its heading comes from the editor: its name
-              carries both, the first unseen. */}
-          <span id="treasury-name" hidden>{t('quest.chronicle')}</span>
+        <Modal className="treasury-modal" labelledBy="treasury-title" closeLabel={t('treasury.closeAria')} onClose={() => setTreasuryOpen(false)}>
           <ChronicleIcon className="modal-emblem" size={iconSize.emblem} weight="duotone" />
           <h2 id="treasury-title" lang={foreign(rewards)}>{rewards.treasury.title}</h2>
           {rewards.treasury.intro

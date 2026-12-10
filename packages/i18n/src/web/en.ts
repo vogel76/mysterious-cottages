@@ -23,6 +23,7 @@ export const webEn: typeof webPl = {
   common: {
     skipToContent: 'Skip to content',
     opensInNewTab: '{{label}} (opens in a new tab)',
+    footerLinksAria: 'Documents and help',
   },
   app: {
     ribbonAria: 'The Chatynkowo app is available',

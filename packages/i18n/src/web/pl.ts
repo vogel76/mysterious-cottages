@@ -25,6 +25,8 @@ export const webPl = {
     /* The accessible name of a link that opens a new tab: its visible
        label, then the notice. */
     opensInNewTab: '{{label}} (otwiera się w nowej karcie)',
+    /* The footer's list: the legal texts, then the pages no menu leads to. */
+    footerLinksAria: 'Dokumenty i pomoc',
   },
   /* The invitation to install the app: what the app adds to the site's
      game, and the stores it is published in, Google Play and the App Store. */

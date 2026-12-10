@@ -29,13 +29,40 @@ function frontmatterValue(frontmatter: string, key: string) {
   return plainDash((quoted ?? match?.[2] ?? match?.[3] ?? '').trim())
 }
 
+/* The admin editor opens a new cottage with a section whose body is a prompt
+   in brackets, "(uzupełnij: …)", and a translation carries it over as "(to be
+   filled in: …)". Left unfilled it is not part of the tale: the prompt is
+   dropped, and with it a heading that has nothing else under it. */
+const UNFILLED_PROMPT = /^\((?:uzupełnij|to be filled in):[^)]*\)$/i
+const SECTION_HEADING = /^##\s/
+
+function withoutUnfilledPrompts(body: string) {
+  const lines = body.split('\n')
+  const dropped = new Set<number>()
+  const filled = (index: number) => !dropped.has(index) && lines[index].trim() !== ''
+
+  lines.forEach((line, index) => {
+    if (!UNFILLED_PROMPT.test(line.trim())) return
+    dropped.add(index)
+    let before = index - 1
+    while (before >= 0 && !filled(before)) before -= 1
+    let after = index + 1
+    while (after < lines.length && !filled(after)) after += 1
+    const sectionEnds = after === lines.length || SECTION_HEADING.test(lines[after])
+    if (before >= 0 && SECTION_HEADING.test(lines[before]) && sectionEnds) dropped.add(before)
+  })
+
+  if (!dropped.size) return body
+  return lines.filter((_, index) => !dropped.has(index)).join('\n').replace(/\n{3,}/g, '\n\n')
+}
+
 /* The body keeps its typographic dashes: a "– " at the start of a dialogue
    line must not become "- ", which markdown parses as a bullet list. The
    title heading the editor writes under the frontmatter (after a blank
    line) is dropped: the frontmatter `title` is the one clients show. */
 function splitMarkdown(raw: string) {
-  const body = raw.replace(FRONTMATTER, '')
-    .replace(/^\s*#\s+.*\n+/, '')
+  const body = withoutUnfilledPrompts(raw.replace(FRONTMATTER, '')
+    .replace(/^\s*#\s+.*\n+/, ''))
     .trim()
   for (const heading of ARRIVAL_HEADINGS) {
     const arrivalIndex = body.indexOf(heading)

@@ -153,7 +153,7 @@ export const sharedPl = {
     closePanel: 'Zamknij panel',
     residentPrefix: 'Mieszka tu',
     defaultOccupant: 'Elf',
-    alreadyInTreasury: 'Ta opowieść jest już w Twoim Skarbcu.',
+    alreadyInTreasury: 'Ta opowieść jest już w Twojej Kronice.',
     clue: 'Na miejscu odszukaj tabliczkę z czterocyfrowym kodem. Dopiero wtedy opowieść stanie się dostępna.',
     navigate: 'Nawiguj',
     haveCode: 'Mam kod',

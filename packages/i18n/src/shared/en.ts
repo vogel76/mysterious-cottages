@@ -140,7 +140,7 @@ export const sharedEn: typeof sharedPl = {
     closePanel: 'Close the panel',
     residentPrefix: 'Here lives',
     defaultOccupant: 'an Elf',
-    alreadyInTreasury: 'This tale is already in your Treasury.',
+    alreadyInTreasury: 'This tale is already in your Chronicle.',
     clue: 'Once you are there, find the plaque with the four-digit code. Only then does the tale become available.',
     navigate: 'Navigate',
     haveCode: 'I have a code',

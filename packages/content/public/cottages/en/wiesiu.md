@@ -2,7 +2,7 @@
 title: "elf Wiesiu"
 slug: wiesiu
 occupant: Wiesiu
-virtue: "w grubym ciele zdrowy duch"
+virtue: "a sound mind in a stout body"
 ---
 
 # elf Wiesiu
@@ -22,7 +22,7 @@ And now Elf Wiesiu has a little advice for you — no long lectures, just a few 
 It’s not about the number on the scales. It’s about looking after yourself, being able to climb a flight of stairs without running out of breath, and giving your body the care and movement it deserves.
 So get out there! Walk, dance, swim, explore… Don’t just watch everyone else having all the fun!
 
-## Co zrobić, gdy trafisz pod chatynkę?
+## What to do when you reach the cottage?
 
-1. Przystań na chwilę.
-2. Posłuchaj.
+1. Pause for a moment.
+2. Listen.

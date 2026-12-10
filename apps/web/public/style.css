@@ -1464,7 +1464,8 @@ a:hover { color: var(--ember); }
   font-size: .92em;
 }
 .legal__content a { color: var(--moss-dark); text-decoration: underline; }
-.legal__content a:hover { color: var(--ember); }
+/* The ember of the dark pages is 2.2:1 on parchment; this darker one is 5.6:1. */
+.legal__content a:hover { color: #8f4a12; }
 .legal__updated {
   color: var(--ink-soft);
   font-style: italic;

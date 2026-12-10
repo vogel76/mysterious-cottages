@@ -2,8 +2,10 @@
 title: Jędrula
 slug: jedrek
 occupant: Jędrula
-virtue: "lubi po ciemku"
+virtue: "likes it in the dark"
 ---
+
+# Jędrula
 
 Not so long ago, an elf named Jędrula moved into the underground tunnels of the Sztygarka Museum.
 A proper tough guy! Or rather, a proper tough elf! An old miner elf, with big eyebrows, a strong personality and a way of speaking that would make any mine foreman proud.
@@ -13,13 +15,11 @@ Once, when someone asked him if he’d like to live somewhere else, he replied �
 And so Jędrula stayed at Sztygarka. Because, you see, not everyone has to dream of the same things. What matters is not spending your whole life living someone else’s ideas.
 And if you ever bump into him down in the mine, don’t ask either it’s too dark or he gets bored. Jędrula may be getting on in years, but he’s got more energy than many twenty-year-olds. And once he gets going with his stories with that unmistakable way of speaking, TikTok better watch out!
 
-# Jędrula
+## Who lives here
 
-## Mieszka tu
+(to be filled in: who lives here and which virtue they teach)
 
-(uzupełnij: kto mieszka, jakiej cnoty uczy)
+## What to do when you reach the cottage?
 
-## Co zrobić, gdy trafisz pod chatynkę?
-
-1. Przystań na chwilę.
-2. Posłuchaj.
+1. Pause for a moment.
+2. Listen.
